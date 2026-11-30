@@ -1,0 +1,19 @@
+# Dependencies & builds
+node_modules/
+react-frontend/dist/
+*.local
+
+# Unity generated folders
+unity-game/Library/
+unity-game/Temp/
+unity-game/Obj/
+unity-game/Build/
+unity-game/Builds/
+unity-game/Logs/
+unity-game/UserSettings/
+unity-game/*.csproj
+unity-game/*.sln
+
+# OS & editor files
+.DS_Store
+Thumbs.db
