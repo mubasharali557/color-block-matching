@@ -2,6 +2,7 @@ using System;
 using BlockBurst.Audio;
 using BlockBurst.Core;
 using BlockBurst.Gameplay;
+using BlockBurst.Network;
 using BlockBurst.UI;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -15,9 +16,11 @@ namespace BlockBurst
 
         private PlayerProgressData _progress;
         private ProceduralAudio _audio;
+        private ApiClient _api;
         private FrontPageView _frontPage;
         private GameplayView _gameplay;
         private ModalsView _modals;
+        private AuthProfileView _authProfile;
 
         private ModalKind _openModal = ModalKind.None;
 
@@ -60,6 +63,7 @@ namespace BlockBurst
             _progress = PlayerProgressData.Load();
             _audio = gameObject.AddComponent<ProceduralAudio>();
             _audio.SoundEnabled = _progress.SoundEnabled;
+            _api = gameObject.AddComponent<ApiClient>();
 
             EnsureCameraAndEventSystem();
             Canvas canvas = CreateResponsiveCanvas();
@@ -74,12 +78,106 @@ namespace BlockBurst
             _modals = gameObject.AddComponent<ModalsView>();
             _modals.Build(canvas.transform);
 
+            _authProfile = gameObject.AddComponent<AuthProfileView>();
+            _authProfile.Build(canvas.transform);
+
             BindEvents();
+            HydrateInitialSession();
+        }
+
+        private void HydrateInitialSession()
+        {
+            if (!_progress.IsLoggedIn)
+            {
+                _frontPage.gameObject.SetActive(false);
+                _gameplay.gameObject.SetActive(false);
+                _authProfile.ShowAuth(false);
+                return;
+            }
+
+            // Optimistically show front page while validating session with backend
             ShowFrontPage();
+            _api.GetMe(
+                _progress.AuthToken,
+                res =>
+                {
+                    ApiClient.ApplyToProgress(_progress, res.user, res.playerData);
+                    _authProfile.HideAuth();
+                    ShowFrontPage();
+                    _gameplay.SyncExternalProgress();
+                },
+                _ =>
+                {
+                    _progress.ClearSession();
+                    _frontPage.gameObject.SetActive(false);
+                    _gameplay.gameObject.SetActive(false);
+                    _modals.Hide();
+                    _authProfile.ShowAuth(false, "Session expired. Please log in again.");
+                }
+            );
         }
 
         private void BindEvents()
         {
+            _authProfile.OnLoginSubmitted += (email, password) =>
+            {
+                _api.Login(
+                    email,
+                    password,
+                    res =>
+                    {
+                        _audio.PlayReward();
+                        ApiClient.ApplyToProgress(_progress, res.user, res.playerData, res.token);
+                        _authProfile.HideAuth();
+                        ShowFrontPage();
+                        _gameplay.SyncExternalProgress();
+                    },
+                    err => _authProfile.SetAuthError(err)
+                );
+            };
+
+            _authProfile.OnRegisterSubmitted += (name, email, password, avatarId) =>
+            {
+                _api.Register(
+                    name,
+                    email,
+                    password,
+                    avatarId,
+                    res =>
+                    {
+                        _audio.PlayReward();
+                        ApiClient.ApplyToProgress(_progress, res.user, res.playerData, res.token);
+                        _authProfile.HideAuth();
+                        ShowFrontPage();
+                        _gameplay.SyncExternalProgress();
+                    },
+                    err => _authProfile.SetAuthError(err)
+                );
+            };
+
+            _authProfile.OnProfileSaved += (name, username, avatarId) =>
+            {
+                _api.UpdateProfile(
+                    _progress.AuthToken,
+                    name,
+                    username,
+                    avatarId,
+                    res =>
+                    {
+                        _audio.PlayReward();
+                        ApiClient.ApplyToProgress(_progress, res.user, null);
+                        _authProfile.ShowProfile(_progress);
+                        _authProfile.SetProfileMessage("Profile saved!", false);
+                        _frontPage.Refresh(_progress, IsDailyAvailable());
+                        _gameplay.SyncExternalProgress();
+                    },
+                    err => _authProfile.SetProfileMessage(err, true)
+                );
+            };
+
+            _authProfile.OnLogoutRequested += PerformLogout;
+            _authProfile.OnOpenWalletRequested += () => OpenModal(ModalKind.Wallet);
+
             _frontPage.OnPlayClicked += () =>
             {
                 _audio.PlayClick();
@@ -91,6 +189,8 @@ namespace BlockBurst
             _frontPage.OnSettingsClicked += () => OpenModal(ModalKind.Settings);
             _frontPage.OnDailyClicked += () => OpenModal(ModalKind.Daily);
             _frontPage.OnShopClicked += () => OpenModal(ModalKind.Shop);
+            _frontPage.OnProfileClicked += () => { _audio.PlayClick(); _authProfile.ShowProfile(_progress); };
+            _frontPage.OnWalletClicked += () => OpenModal(ModalKind.Wallet);
 
             _gameplay.OnExitHomeRequested += () =>
             {
@@ -99,6 +199,48 @@ namespace BlockBurst
             };
 
             _gameplay.OnOpenShopRequested += () => OpenModal(ModalKind.Shop);
+            _gameplay.OnOpenWalletRequested += () => OpenModal(ModalKind.Wallet);
+            _gameplay.OnOpenProfileRequested += () => _authProfile.ShowProfile(_progress);
+
+            _gameplay.OnProgressDelta += (score, xpEarned, coinsEarned, linesClearedDelta, hammersDelta, refreshesDelta, gameEnded) =>
+            {
+                if (!_progress.IsLoggedIn) return;
+                _api.SyncGame(
+                    _progress.AuthToken,
+                    score,
+                    xpEarned,
+                    coinsEarned,
+                    linesClearedDelta,
+                    hammersDelta,
+                    refreshesDelta,
+                    gameEnded,
+                    res =>
+                    {
+                        ApiClient.ApplyToProgress(_progress, null, res.playerData);
+                        _frontPage.Refresh(_progress, IsDailyAvailable());
+                        _gameplay.SyncExternalProgress();
+                    }
+                );
+            };
+
+            _gameplay.OnInlineConsumableRequested += (itemId, onSuccess) =>
+            {
+                if (!_progress.IsLoggedIn) return;
+                _api.PurchaseItem(
+                    _progress.AuthToken,
+                    "consumable",
+                    itemId,
+                    res =>
+                    {
+                        _audio.PlayReward();
+                        ApiClient.ApplyToProgress(_progress, null, res.playerData);
+                        _frontPage.Refresh(_progress, IsDailyAvailable());
+                        _gameplay.SyncExternalProgress();
+                        onSuccess?.Invoke();
+                    },
+                    _ => OpenModal(ModalKind.Wallet)
+                );
+            };
 
             _modals.OnClosed += () =>
             {
@@ -134,68 +276,187 @@ namespace BlockBurst
             _modals.OnClaimDaily += () =>
             {
                 if (!IsDailyAvailable()) return;
-                _audio.PlayReward();
-                int idx = _progress.DailyStreak % DailyRewards.Length;
-                var reward = DailyRewards[idx];
-                _progress.Coins += reward.coins;
-                _progress.Hammers += reward.hammers;
-                _progress.DailyStreak = (_progress.DailyStreak + 1) % DailyRewards.Length;
-                _progress.LastDailyClaimDate = TodayIso();
-                _progress.Save();
-                RefreshOpenModal();
-                _frontPage.Refresh(_progress, IsDailyAvailable());
+                if (!_progress.IsLoggedIn) return;
+                _api.ClaimDaily(
+                    _progress.AuthToken,
+                    res =>
+                    {
+                        _audio.PlayReward();
+                        ApiClient.ApplyToProgress(_progress, null, res.playerData);
+                        RefreshOpenModal();
+                        _frontPage.Refresh(_progress, IsDailyAvailable());
+                        _gameplay.SyncExternalProgress();
+                    },
+                    _ =>
+                    {
+                        int idx = _progress.DailyStreak % DailyRewards.Length;
+                        var reward = DailyRewards[idx];
+                        _progress.Coins += reward.coins;
+                        _progress.Hammers += reward.hammers;
+                        _progress.DailyStreak = (_progress.DailyStreak + 1) % DailyRewards.Length;
+                        _progress.LastDailyClaimDate = TodayIso();
+                        _progress.Save();
+                        RefreshOpenModal();
+                        _frontPage.Refresh(_progress, IsDailyAvailable());
+                    }
+                );
             };
 
-            _modals.OnBuyHammer += () =>
-            {
-                if (_progress.Coins < 100) return;
-                _audio.PlayReward();
-                _progress.Coins -= 100;
-                _progress.Hammers += 1;
-                _progress.Save();
-                RefreshOpenModal();
-                _gameplay.SyncExternalProgress();
-            };
-
-            _modals.OnBuyRefresh += () =>
-            {
-                if (_progress.Coins < 80) return;
-                _audio.PlayReward();
-                _progress.Coins -= 80;
-                _progress.Refreshes += 2;
-                _progress.Save();
-                RefreshOpenModal();
-                _gameplay.SyncExternalProgress();
-            };
+            _modals.OnBuyHammer += () => HandleShopConsumable("hammer");
+            _modals.OnBuyRefresh += () => HandleShopConsumable("refresh_pack");
 
             _modals.OnSelectOrBuyTheme += (themeId, cost) =>
             {
+                string apiId = GamePalette.ThemeToApiId(themeId);
                 if (_progress.IsThemeUnlocked(themeId))
-                {
-                    _audio.PlayClick();
-                    _progress.ActiveTheme = themeId;
-                }
+                    EquipRemoteItem("theme", apiId, () => _progress.ActiveTheme = themeId);
                 else if (_progress.Coins >= cost)
-                {
-                    _audio.PlayReward();
-                    _progress.Coins -= cost;
-                    _progress.UnlockTheme(themeId);
-                    _progress.ActiveTheme = themeId;
-                }
-                _progress.Save();
-                RefreshOpenModal();
-                _gameplay.SyncExternalProgress();
+                    BuyRemoteItem("theme", apiId);
+            };
+
+            _modals.OnSelectOrBuyNut += (nutId, cost) =>
+            {
+                string apiId = GamePalette.NutToApiId(nutId);
+                if (_progress.IsNutUnlocked(nutId))
+                    EquipRemoteItem("nut", apiId, () => _progress.EquippedNut = nutId);
+                else if (_progress.Coins >= cost)
+                    BuyRemoteItem("nut", apiId);
+            };
+
+            _modals.OnSelectOrBuyBolt += (boltId, cost) =>
+            {
+                string apiId = GamePalette.BoltToApiId(boltId);
+                if (_progress.IsBoltUnlocked(boltId))
+                    EquipRemoteItem("bolt", apiId, () => _progress.EquippedBolt = boltId);
+                else if (_progress.Coins >= cost)
+                    BuyRemoteItem("bolt", apiId);
+            };
+
+            _modals.OnTopupBundle += bundleId =>
+            {
+                if (!_progress.IsLoggedIn) return;
+                _api.TopupCoins(
+                    _progress.AuthToken,
+                    bundleId,
+                    res =>
+                    {
+                        _audio.PlayReward();
+                        ApiClient.ApplyToProgress(_progress, null, res.playerData);
+                        RefreshOpenModal();
+                        _frontPage.Refresh(_progress, IsDailyAvailable());
+                        _gameplay.SyncExternalProgress();
+                    },
+                    _ => { }
+                );
             };
 
             _modals.OnResetProgress += () =>
             {
                 _audio.PlayClick();
-                _progress.ResetProgress();
-                _modals.Hide();
-                _openModal = ModalKind.None;
-                _frontPage.Refresh(_progress, IsDailyAvailable());
-                _gameplay.SyncExternalProgress();
+                if (_progress.IsLoggedIn)
+                {
+                    _api.ResetProgress(
+                        _progress.AuthToken,
+                        res =>
+                        {
+                            ApiClient.ApplyToProgress(_progress, null, res.playerData);
+                            _modals.Hide();
+                            _openModal = ModalKind.None;
+                            _frontPage.Refresh(_progress, IsDailyAvailable());
+                            _gameplay.SyncExternalProgress();
+                        },
+                        _ => { }
+                    );
+                }
+                else
+                {
+                    _progress.ResetProgress();
+                    _modals.Hide();
+                    _openModal = ModalKind.None;
+                    _frontPage.Refresh(_progress, IsDailyAvailable());
+                    _gameplay.SyncExternalProgress();
+                }
             };
+
+            _modals.OnLogoutRequested += PerformLogout;
+        }
+
+        private void HandleShopConsumable(string itemId)
+        {
+            if (!_progress.IsLoggedIn) return;
+            _api.PurchaseItem(
+                _progress.AuthToken,
+                "consumable",
+                itemId,
+                res =>
+                {
+                    _audio.PlayReward();
+                    ApiClient.ApplyToProgress(_progress, null, res.playerData);
+                    RefreshOpenModal();
+                    _frontPage.Refresh(_progress, IsDailyAvailable());
+                    _gameplay.SyncExternalProgress();
+                },
+                _ => { }
+            );
+        }
+
+        private void BuyRemoteItem(string category, string apiId)
+        {
+            if (!_progress.IsLoggedIn) return;
+            _api.PurchaseItem(
+                _progress.AuthToken,
+                category,
+                apiId,
+                res =>
+                {
+                    _audio.PlayReward();
+                    ApiClient.ApplyToProgress(_progress, null, res.playerData);
+                    RefreshOpenModal();
+                    _frontPage.Refresh(_progress, IsDailyAvailable());
+                    _gameplay.SyncExternalProgress();
+                },
+                _ => { }
+            );
+        }
+
+        private void EquipRemoteItem(string category, string apiId, Action fallbackLocal)
+        {
+            if (!_progress.IsLoggedIn) return;
+            _audio.PlayClick();
+            _api.EquipItem(
+                _progress.AuthToken,
+                category,
+                apiId,
+                res =>
+                {
+                    ApiClient.ApplyToProgress(_progress, null, res.playerData);
+                    RefreshOpenModal();
+                    _gameplay.SyncExternalProgress();
+                },
+                _ =>
+                {
+                    fallbackLocal?.Invoke();
+                    _progress.Save();
+                    RefreshOpenModal();
+                    _gameplay.SyncExternalProgress();
+                }
+            );
+        }
+
+        private void PerformLogout()
+        {
+            _audio.PlayClick();
+            string token = _progress.AuthToken;
+            if (!string.IsNullOrEmpty(token))
+                _api.Logout(token);
+
+            _progress.ClearSession();
+            _openModal = ModalKind.None;
+            _modals.Hide();
+            _authProfile.HideProfile();
+            _gameplay.gameObject.SetActive(false);
+            _frontPage.gameObject.SetActive(false);
+            _authProfile.ShowAuth(false);
         }
 
         private void ShowFrontPage()

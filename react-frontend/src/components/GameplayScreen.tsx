@@ -38,18 +38,37 @@ import {
 } from '../game/engine';
 import type {
   BoardGrid,
+  BoltId,
   FloatingCallout,
   GameSettings,
+  NutId,
   ParticleBurstRequest,
   PieceShape,
   PlayerProgress,
   TraySlots,
+  UserAccount,
 } from '../game/types';
 import { ASSETS, BLOCK_META } from '../theme/palette';
+import { AvatarBadge } from './AvatarBadge';
 import { HammerIcon } from './NavIcons';
 import { ParticleCanvas } from './ParticleCanvas';
 
+const NUT_COLORS: Record<NutId, string> = {
+  steel_hex: '#9EB6DB',
+  gold_hex: '#FBCF38',
+  titanium: '#80F2FC',
+  plasma_nut: '#D896F8',
+};
+
+const BOLT_COLORS: Record<BoltId, string> = {
+  chrome_bolt: '#C6D9F5',
+  brass_bolt: '#F59E0B',
+  cyber_bolt: '#26C6FF',
+  ruby_bolt: '#E61C4E',
+};
+
 interface GameplayScreenProps {
+  user: UserAccount;
   settings: GameSettings;
   progress: PlayerProgress;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
@@ -57,11 +76,16 @@ interface GameplayScreenProps {
     score: number;
     xpEarned: number;
     coinsEarned: number;
+    linesClearedDelta?: number;
     hammersDelta?: number;
     refreshesDelta?: number;
+    gameEnded?: boolean;
   }) => { leveledUp: boolean; newLevel: number };
+  onPurchaseConsumable: (itemId: 'hammer' | 'single_refresh') => Promise<boolean>;
   onExitHome: () => void;
   onOpenShop: () => void;
+  onOpenWallet: () => void;
+  onOpenProfile: () => void;
 }
 
 interface ActiveFallingPiece {
@@ -85,12 +109,16 @@ interface SimState {
 }
 
 export function GameplayScreen({
+  user,
   settings,
   progress,
   onUpdateSettings,
   onRecordProgress,
+  onPurchaseConsumable,
   onExitHome,
   onOpenShop,
+  onOpenWallet,
+  onOpenProfile,
 }: GameplayScreenProps) {
   const initialBoard = useMemo(() => createEmptyBoard(), []);
   const initialQueue = useMemo(() => generateTray(initialBoard, progress.level), [initialBoard, progress.level]);
@@ -211,12 +239,20 @@ export function GameplayScreen({
   }, [settings.hapticsEnabled, scheduleTimer]);
 
   const recordAndNotifyProgress = useCallback(
-    (nextScore: number, xpEarned: number, coinsEarned: number) => {
+    (
+      nextScore: number,
+      xpEarned: number,
+      coinsEarned: number,
+      linesClearedDelta = 0,
+      gameEnded = false,
+    ) => {
       if (nextScore > progress.highScore) setIsNewHighScore(true);
       const { leveledUp, newLevel } = onRecordProgress({
         score: nextScore,
         xpEarned,
         coinsEarned,
+        linesClearedDelta,
+        gameEnded,
       });
       if (leveledUp) {
         soundEngine.playLevelUp();
@@ -240,7 +276,13 @@ export function GameplayScreen({
     triggerShake();
     soundEngine.playGameOver();
     setGameOver(true);
-  }, [clearAllTimers, triggerShake]);
+    onRecordProgress({
+      score: sim.score,
+      xpEarned: 0,
+      coinsEarned: 0,
+      gameEnded: true,
+    });
+  }, [clearAllTimers, triggerShake, onRecordProgress]);
 
   const spawnNextPiece = useCallback(
     (targetBoard: BoardGrid) => {
@@ -346,7 +388,12 @@ export function GameplayScreen({
                 ? `${step.linesCleared}× BURST!`
                 : 'LINE CLEARED!';
           pushCallout(`+${step.linePoints}`, '#80F2FC', comboLabel);
-          recordAndNotifyProgress(nextScore, step.linePoints, step.coinsEarned);
+          recordAndNotifyProgress(
+            nextScore,
+            step.linePoints,
+            step.coinsEarned,
+            step.linesCleared,
+          );
 
           setCascadeOffsets(step.droppedOffsets);
           setCascadeGeneration((g) => g + 1);
@@ -744,18 +791,15 @@ export function GameplayScreen({
     }, 240);
   };
 
-  const handleHammerToggle = () => {
+  const handleHammerToggle = async () => {
     soundEngine.playClick();
     if (progress.hammers <= 0) {
       if (progress.coins >= 100) {
-        onRecordProgress({
-          score,
-          xpEarned: 0,
-          coinsEarned: -100,
-          hammersDelta: 1,
-        });
-        setHammerMode(true);
-        pushCallout('+1 HAMMER', '#FBCF38');
+        const ok = await onPurchaseConsumable('hammer');
+        if (ok) {
+          setHammerMode(true);
+          pushCallout('+1 HAMMER', '#FBCF38');
+        }
       } else {
         onOpenShop();
       }
@@ -764,7 +808,7 @@ export function GameplayScreen({
     setHammerMode((prev) => !prev);
   };
 
-  const handleRefreshQueue = () => {
+  const handleRefreshQueue = async () => {
     if (paused || gameOver || simRef.current.isResolvingLines) return;
     soundEngine.playClick();
 
@@ -773,7 +817,8 @@ export function GameplayScreen({
     } else if (progress.refreshes > 0) {
       onRecordProgress({ score, xpEarned: 0, coinsEarned: 0, refreshesDelta: -1 });
     } else if (progress.coins >= 40) {
-      onRecordProgress({ score, xpEarned: 0, coinsEarned: -40 });
+      const ok = await onPurchaseConsumable('single_refresh');
+      if (!ok || paused || gameOver || simRef.current.isResolvingLines) return;
     } else {
       onOpenShop();
       return;
@@ -809,13 +854,30 @@ export function GameplayScreen({
         }}
       />
 
-      {/* Desktop Top-Right Coins + Pause */}
+      {/* Desktop Top-Left Profile Pill */}
+      <div className="hidden md:flex fixed top-4 left-5 z-30 items-center">
+        <motion.button
+          type="button"
+          whileHover={{ scale: 1.04 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={onOpenProfile}
+          className="flex items-center gap-2 pr-3.5 pl-1.5 py-1 rounded-full bg-[#162040]/85 backdrop-blur-md border border-[#8AB4F8]/40 shadow-lg cursor-pointer hover:border-[#80F2FC]/75"
+        >
+          <AvatarBadge avatarId={user.avatarId} sizeClass="w-8 h-8" />
+          <div className="text-left leading-tight">
+            <div className="text-xs font-extrabold text-white max-w-[120px] truncate">{user.name}</div>
+            <div className="text-[10px] font-bold text-[#80F2FC]">@{user.username}</div>
+          </div>
+        </motion.button>
+      </div>
+
+      {/* Desktop Top-Right Coins Wallet + Pause */}
       <div className="hidden md:flex fixed top-4 right-5 z-30 items-center gap-2.5">
         <motion.button
           type="button"
           whileHover={{ scale: 1.05 }}
           whileTap={{ scale: 0.94 }}
-          onClick={onOpenShop}
+          onClick={onOpenWallet}
           className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#162040]/85 backdrop-blur-md border border-[#FBCF38]/45 text-[#FBCF38] font-bold text-xs shadow-lg cursor-pointer hover:border-[#FBCF38]/75"
         >
           <Coins className="w-4 h-4" />
@@ -872,11 +934,20 @@ export function GameplayScreen({
             />
           </div>
 
-          {/* Mobile-only Coins + Pause */}
+          {/* Mobile-only Profile + Coins + Pause */}
           <div className="flex md:hidden items-center gap-1.5">
             <button
               type="button"
-              onClick={onOpenShop}
+              onClick={onOpenProfile}
+              aria-label="Open Profile"
+              className="cursor-pointer"
+            >
+              <AvatarBadge avatarId={user.avatarId} sizeClass="w-8 h-8" />
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenWallet}
               className="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-[#162040]/85 border border-[#FBCF38]/45 text-[#FBCF38] font-bold text-[11px] cursor-pointer"
             >
               <Coins className="w-3.5 h-3.5" />
@@ -932,12 +1003,30 @@ export function GameplayScreen({
           </div>
         </div>
 
-        {/* Center 8x8 Board (supports direct swipe left/right/down + click column steering) */}
+        {/* Center 8x8 Board with Equipped Corner Nuts & Bolts */}
         <motion.div
           animate={boardShake ? { x: [-4, 4, -3, 3, 0], y: [2, -2, 1, 0] } : { x: 0, y: 0 }}
           transition={{ duration: 0.25 }}
           className={`relative w-full max-w-[calc(100dvh-262px)] aspect-square rounded-[22px] p-2 sm:p-2.5 ring-1 ring-inset ring-white/15 ${frameClass}`}
         >
+          {/* Equipped Nut & Bolt Hardware Corner Accents */}
+          {[
+            'top-1 left-1',
+            'top-1 right-1',
+            'bottom-1 left-1',
+            'bottom-1 right-1',
+          ].map((pos, idx) => (
+            <div
+              key={idx}
+              className={`absolute ${pos} z-30 w-3 h-3 rounded-sm rotate-12 border border-[#0B1024] flex items-center justify-center pointer-events-none shadow`}
+              style={{ backgroundColor: NUT_COLORS[progress.equippedNut] }}
+            >
+              <span
+                className="w-1.5 h-1.5 rounded-full border border-[#0B1024]/70"
+                style={{ backgroundColor: BOLT_COLORS[progress.equippedBolt] }}
+              />
+            </div>
+          ))}
           <div
             className="relative w-full h-full rounded-[15px] p-1.5 bg-[#10172E] shadow-[inset_0_3px_10px_rgba(3,6,18,0.85)] overflow-hidden"
             style={{ touchAction: 'none' }}

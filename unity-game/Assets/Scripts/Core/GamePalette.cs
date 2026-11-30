@@ -21,6 +21,22 @@ namespace BlockBurst.Core
         Solar = 3
     }
 
+    public enum NutId
+    {
+        SteelHex = 0,
+        GoldHex = 1,
+        Titanium = 2,
+        PlasmaNut = 3
+    }
+
+    public enum BoltId
+    {
+        ChromeBolt = 0,
+        BrassBolt = 1,
+        CyberBolt = 2,
+        RubyBolt = 3
+    }
+
     /// <summary>
     /// Central color tokens and Nano Banana sprite loader shared across the Unity frontend and gameplay.
     /// Hex values are sampled directly from bg_gameplay.jpg and bg_frontpage.jpg.
@@ -81,6 +97,107 @@ namespace BlockBurst.Core
                 case BoardThemeId.Emerald: return Hex("#24B38A");
                 case BoardThemeId.Solar: return Hex("#E89B24");
                 default: return Hex("#6D8FD4");
+            }
+        }
+
+        public static Color GetAvatarColor(string avatarId)
+        {
+            switch (avatarId)
+            {
+                case "gold": return Hex("#FBCF38");
+                case "ruby": return Hex("#E61C4E");
+                case "emerald": return Hex("#20BF49");
+                case "amethyst": return Hex("#B054F5");
+                case "orange": return Hex("#FA8A2A");
+                default: return Hex("#14B2FC");
+            }
+        }
+
+        public static Color GetNutColor(NutId nut)
+        {
+            switch (nut)
+            {
+                case NutId.GoldHex: return Hex("#FBCF38");
+                case NutId.Titanium: return Hex("#80F2FC");
+                case NutId.PlasmaNut: return Hex("#D896F8");
+                default: return Hex("#9EB6DB");
+            }
+        }
+
+        public static Color GetBoltColor(BoltId bolt)
+        {
+            switch (bolt)
+            {
+                case BoltId.BrassBolt: return Hex("#F59E0B");
+                case BoltId.CyberBolt: return Hex("#26C6FF");
+                case BoltId.RubyBolt: return Hex("#E61C4E");
+                default: return Hex("#C6D9F5");
+            }
+        }
+
+        public static string ThemeToApiId(BoardThemeId id)
+        {
+            switch (id)
+            {
+                case BoardThemeId.Cosmic: return "cosmic";
+                case BoardThemeId.Emerald: return "emerald";
+                case BoardThemeId.Solar: return "solar";
+                default: return "sapphire";
+            }
+        }
+
+        public static BoardThemeId ApiIdToTheme(string id)
+        {
+            switch (id)
+            {
+                case "cosmic": return BoardThemeId.Cosmic;
+                case "emerald": return BoardThemeId.Emerald;
+                case "solar": return BoardThemeId.Solar;
+                default: return BoardThemeId.Sapphire;
+            }
+        }
+
+        public static string NutToApiId(NutId id)
+        {
+            switch (id)
+            {
+                case NutId.GoldHex: return "gold_hex";
+                case NutId.Titanium: return "titanium";
+                case NutId.PlasmaNut: return "plasma_nut";
+                default: return "steel_hex";
+            }
+        }
+
+        public static NutId ApiIdToNut(string id)
+        {
+            switch (id)
+            {
+                case "gold_hex": return NutId.GoldHex;
+                case "titanium": return NutId.Titanium;
+                case "plasma_nut": return NutId.PlasmaNut;
+                default: return NutId.SteelHex;
+            }
+        }
+
+        public static string BoltToApiId(BoltId id)
+        {
+            switch (id)
+            {
+                case BoltId.BrassBolt: return "brass_bolt";
+                case BoltId.CyberBolt: return "cyber_bolt";
+                case BoltId.RubyBolt: return "ruby_bolt";
+                default: return "chrome_bolt";
+            }
+        }
+
+        public static BoltId ApiIdToBolt(string id)
+        {
+            switch (id)
+            {
+                case "brass_bolt": return BoltId.BrassBolt;
+                case "cyber_bolt": return BoltId.CyberBolt;
+                case "ruby_bolt": return BoltId.RubyBolt;
+                default: return BoltId.ChromeBolt;
             }
         }
 

@@ -44,12 +44,17 @@ namespace BlockBurst.Gameplay
         private Text _scoreText;
         private Text _highScoreText;
         private Text _coinsText;
+        private Text _profNameText;
+        private Text _profInitText;
+        private Image _profAvatarImg;
         private Text _levelText;
         private Image _xpFillImg;
         private Text _speedPillText;
         private Text _hammerBadgeText;
         private Text _refreshBadgeText;
         private Image _hammerBtnImg;
+        private readonly Image[] _cornerNuts = new Image[4];
+        private readonly Image[] _cornerBolts = new Image[4];
 
         private GameObject _pauseOverlay;
         private GameObject _gameOverOverlay;
@@ -83,6 +88,10 @@ namespace BlockBurst.Gameplay
 
         public event Action OnExitHomeRequested;
         public event Action OnOpenShopRequested;
+        public event Action OnOpenWalletRequested;
+        public event Action OnOpenProfileRequested;
+        public event Action<int, int, int, int, int, int, bool> OnProgressDelta;
+        public event Action<string, Action> OnInlineConsumableRequested;
 
         public void Build(Transform rootCanvas, Canvas canvas, PlayerProgressData progress, ProceduralAudio audio)
         {
@@ -135,22 +144,64 @@ namespace BlockBurst.Gameplay
             RefreshHud();
             if (_boardFrameImg != null)
                 _boardFrameImg.color = GamePalette.GetThemeFrameTint(_progress.ActiveTheme);
+
+            Color nutCol = GamePalette.GetNutColor(_progress.EquippedNut);
+            Color boltCol = GamePalette.GetBoltColor(_progress.EquippedBolt);
+            for (int i = 0; i < 4; i++)
+            {
+                if (_cornerNuts[i] != null) _cornerNuts[i].color = nutCol;
+                if (_cornerBolts[i] != null) _cornerBolts[i].color = boltCol;
+            }
         }
 
         private void BuildHud(Transform root)
         {
-            RectTransform hud = UIBuilderHelper.CreateRect("TopHud", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -100f), new Vector2(960f, 140f));
+            Sprite pillSp = GamePalette.GetFallbackRoundedSprite();
+            Sprite slateSp = GamePalette.LoadSprite("Art/btn_slate", new Vector4(24, 24, 24, 24));
+
+            // Top Account Bar: Profile Pill (Left) + Coin Wallet Pill (Right)
+            RectTransform acctBar = UIBuilderHelper.CreateRect("AccountHud", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -54f), new Vector2(960f, 68f));
+
+            Button profBtn = UIBuilderHelper.CreateButton("BtnProfHud", acctBar, pillSp, new Color(0.09f, 0.14f, 0.32f, 0.90f), new Vector2(-285f, 0f), new Vector2(360f, 64f));
+            profBtn.onClick.AddListener(() => { _audio.PlayClick(); OnOpenProfileRequested?.Invoke(); });
+            _profAvatarImg = UIBuilderHelper.CreateImage("Avatar", profBtn.GetComponent<RectTransform>(), pillSp, GamePalette.Hex("#14B2FC"), Image.Type.Sliced);
+            _profAvatarImg.rectTransform.anchoredPosition = new Vector2(-142f, 0f);
+            _profAvatarImg.rectTransform.sizeDelta = new Vector2(48f, 48f);
+            _profInitText = UIBuilderHelper.CreateLabel("TxtInit", _profAvatarImg.rectTransform, "PL", 20, Color.white);
+            _profInitText.rectTransform.sizeDelta = new Vector2(44f, 44f);
+            _profNameText = UIBuilderHelper.CreateLabel("TxtName", profBtn.GetComponent<RectTransform>(), "Player", 24, Color.white, TextAnchor.MiddleLeft);
+            _profNameText.rectTransform.anchoredPosition = new Vector2(28f, 0f);
+            _profNameText.rectTransform.sizeDelta = new Vector2(260f, 44f);
+
+            Button coinsBtn = UIBuilderHelper.CreateButton("CoinsBtn", acctBar, pillSp, new Color(0.11f, 0.17f, 0.36f, 0.92f), new Vector2(315f, 0f), new Vector2(300f, 64f));
+            coinsBtn.onClick.AddListener(() => { _audio.PlayClick(); OnOpenWalletRequested?.Invoke(); });
+            Image coinDot = UIBuilderHelper.CreateImage("CoinDot", coinsBtn.GetComponent<RectTransform>(), pillSp, GamePalette.AccentGold, Image.Type.Sliced);
+            coinDot.rectTransform.anchoredPosition = new Vector2(-114f, 0f);
+            coinDot.rectTransform.sizeDelta = new Vector2(34f, 34f);
+            Text coinC = UIBuilderHelper.CreateLabel("TxtC", coinDot.rectTransform, "C", 20, GamePalette.Hex("#472A00"));
+            coinC.rectTransform.sizeDelta = new Vector2(30f, 30f);
+            _coinsText = UIBuilderHelper.CreateLabel("TxtCoins", coinsBtn.GetComponent<RectTransform>(), "250", 28, GamePalette.AccentGold, TextAnchor.MiddleLeft);
+            _coinsText.rectTransform.anchoredPosition = new Vector2(4f, 0f);
+            _coinsText.rectTransform.sizeDelta = new Vector2(150f, 48f);
+            Image plusBadge = UIBuilderHelper.CreateImage("Plus", coinsBtn.GetComponent<RectTransform>(), pillSp, GamePalette.PlayGreen, Image.Type.Sliced);
+            plusBadge.rectTransform.anchoredPosition = new Vector2(114f, 0f);
+            plusBadge.rectTransform.sizeDelta = new Vector2(36f, 36f);
+            Text plusTxt = UIBuilderHelper.CreateLabel("TxtPlus", plusBadge.rectTransform, "+", 26, Color.white);
+            plusTxt.rectTransform.sizeDelta = new Vector2(32f, 32f);
+
+            // Score + High Score + Pause Row
+            RectTransform hud = UIBuilderHelper.CreateRect("TopHud", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -146f), new Vector2(960f, 120f));
 
             Text scoreLbl = UIBuilderHelper.CreateLabel("LblScore", hud, "SCORE", 24, Color.white, TextAnchor.MiddleLeft);
-            scoreLbl.rectTransform.anchoredPosition = new Vector2(-360f, 34f);
+            scoreLbl.rectTransform.anchoredPosition = new Vector2(-360f, 32f);
             scoreLbl.rectTransform.sizeDelta = new Vector2(220f, 40f);
 
-            _scoreText = UIBuilderHelper.CreateLabel("TxtScore", hud, "0", 62, Color.white, TextAnchor.MiddleLeft);
+            _scoreText = UIBuilderHelper.CreateLabel("TxtScore", hud, "0", 60, Color.white, TextAnchor.MiddleLeft);
             _scoreText.rectTransform.anchoredPosition = new Vector2(-335f, -18f);
-            _scoreText.rectTransform.sizeDelta = new Vector2(270f, 80f);
+            _scoreText.rectTransform.sizeDelta = new Vector2(270f, 76f);
 
             Text highLbl = UIBuilderHelper.CreateLabel("LblHigh", hud, "HIGH SCORE", 24, GamePalette.AccentGold, TextAnchor.MiddleLeft);
-            highLbl.rectTransform.anchoredPosition = new Vector2(20f, 34f);
+            highLbl.rectTransform.anchoredPosition = new Vector2(20f, 32f);
             highLbl.rectTransform.sizeDelta = new Vector2(260f, 40f);
 
             _highScoreText = UIBuilderHelper.CreateLabel("TxtHigh", hud, "0", 46, GamePalette.AccentGold, TextAnchor.MiddleLeft);
@@ -158,21 +209,15 @@ namespace BlockBurst.Gameplay
             _highScoreText.rectTransform.sizeDelta = new Vector2(260f, 60f);
 
             Image crown = UIBuilderHelper.CreateImage("CrownIcon", hud, GamePalette.LoadSprite("Art/icon_crown"), Color.white);
-            crown.rectTransform.anchoredPosition = new Vector2(180f, 6f);
+            crown.rectTransform.anchoredPosition = new Vector2(225f, 6f);
             crown.rectTransform.sizeDelta = new Vector2(76f, 76f);
 
-            Sprite slateSp = GamePalette.LoadSprite("Art/btn_slate", new Vector4(24, 24, 24, 24));
-            Button coinsBtn = UIBuilderHelper.CreateButton("CoinsBtn", hud, slateSp, GamePalette.Hex("#27355E"), new Vector2(310f, 6f), new Vector2(130f, 58f));
-            coinsBtn.onClick.AddListener(() => { _audio.PlayClick(); OnOpenShopRequested?.Invoke(); });
-            _coinsText = UIBuilderHelper.CreateLabel("TxtCoins", coinsBtn.GetComponent<RectTransform>(), "250", 26, GamePalette.AccentGold);
-            _coinsText.rectTransform.sizeDelta = new Vector2(110f, 48f);
-
-            Button pauseBtn = UIBuilderHelper.CreateButton("BtnPause", hud, slateSp, Color.white, new Vector2(435f, 6f), new Vector2(88f, 88f));
+            Button pauseBtn = UIBuilderHelper.CreateButton("BtnPause", hud, slateSp, Color.white, new Vector2(425f, 6f), new Vector2(88f, 88f));
             pauseBtn.onClick.AddListener(() => { _audio.PlayClick(); _paused = true; _pauseOverlay.SetActive(true); });
             Text pauseTxt = UIBuilderHelper.CreateLabel("TxtPause", pauseBtn.GetComponent<RectTransform>(), "| |", 34, Color.white);
             pauseTxt.rectTransform.sizeDelta = new Vector2(70f, 60f);
 
-            RectTransform barRow = UIBuilderHelper.CreateRect("LevelBarRow", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -200f), new Vector2(900f, 46f));
+            RectTransform barRow = UIBuilderHelper.CreateRect("LevelBarRow", root, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -242f), new Vector2(900f, 46f));
             _levelText = UIBuilderHelper.CreateLabel("TxtLvl", barRow, "LVL 1", 24, GamePalette.AccentCyan, TextAnchor.MiddleLeft);
             _levelText.rectTransform.anchoredPosition = new Vector2(-380f, 0f);
             _levelText.rectTransform.sizeDelta = new Vector2(130f, 40f);
@@ -250,6 +295,29 @@ namespace BlockBurst.Gameplay
             _fxLayer = UIBuilderHelper.CreateStretch("FxLayer", _gridRect);
             _particles = gameObject.AddComponent<ParticleBurstFX>();
             _particles.Initialize(_fxLayer);
+
+            // Corner Nut & Bolt Hardware Accents synced to equipped gear
+            Vector2[] cornerOffsets =
+            {
+                new Vector2(-412f, 412f),
+                new Vector2(412f, 412f),
+                new Vector2(-412f, -412f),
+                new Vector2(412f, -412f)
+            };
+            Sprite nutSp = GamePalette.GetFallbackRoundedSprite();
+            for (int i = 0; i < 4; i++)
+            {
+                Image nut = UIBuilderHelper.CreateImage($"CornerNut_{i}", _boardFrameRect, nutSp, GamePalette.GetNutColor(_progress.EquippedNut), Image.Type.Sliced);
+                nut.rectTransform.anchoredPosition = cornerOffsets[i];
+                nut.rectTransform.sizeDelta = new Vector2(22f, 22f);
+                nut.rectTransform.localRotation = Quaternion.Euler(0f, 0f, 45f);
+                _cornerNuts[i] = nut;
+
+                Image bolt = UIBuilderHelper.CreateImage($"CornerBolt_{i}", nut.rectTransform, nutSp, GamePalette.GetBoltColor(_progress.EquippedBolt), Image.Type.Sliced);
+                bolt.rectTransform.anchoredPosition = Vector2.zero;
+                bolt.rectTransform.sizeDelta = new Vector2(10f, 10f);
+                _cornerBolts[i] = bolt;
+            }
         }
 
         private void BuildControlPad(Transform root)
@@ -485,6 +553,10 @@ namespace BlockBurst.Gameplay
             _gameOverScoreTxt.text = $"Final Score: {_score:N0}";
             _gameOverHighTxt.text = $"High Score: {_progress.HighScore:N0}";
             _gameOverOverlay.SetActive(true);
+            _progress.CurrentScore = _score;
+            _progress.GamesPlayed++;
+            _progress.Save();
+            OnProgressDelta?.Invoke(_score, 0, 0, 0, 0, 0, true);
         }
 
         private void SpawnNextPiece()
@@ -577,10 +649,13 @@ namespace BlockBurst.Gameplay
             List<int> fullCols = new List<int>();
             int placePts = _model.LandPieceAtDropRow(piece, lockRow, lockCol, fullRows, fullCols);
             _score += placePts;
+            _progress.CurrentScore = _score;
             if (_score > _progress.HighScore) { _progress.HighScore = _score; _newHighScore = true; }
             _progress.Xp += placePts;
             CheckLevelUp();
             _progress.Save();
+            if (fullRows.Count == 0 && fullCols.Count == 0)
+                OnProgressDelta?.Invoke(_score, placePts, 0, 0, 0, 0, false);
 
             _audio.PlayPlace();
             RefreshBoardAndGhostVisuals(null);
@@ -616,13 +691,17 @@ namespace BlockBurst.Gameplay
                 yield return new WaitForSecondsRealtime(0.23f);
 
                 PlacementResult res = _model.ClearLinesAndCascade(fullRows, fullCols, _combo);
+                int linesDelta = fullRows.Count + fullCols.Count;
                 _combo = res.NextCombo;
                 _score += res.PointsEarned;
+                _progress.CurrentScore = _score;
                 if (_score > _progress.HighScore) { _progress.HighScore = _score; _newHighScore = true; }
                 _progress.Coins += res.CoinsEarned;
                 _progress.Xp += res.PointsEarned;
+                _progress.LinesClearedTotal += linesDelta;
                 CheckLevelUp();
                 _progress.Save();
+                OnProgressDelta?.Invoke(_score, res.PointsEarned, res.CoinsEarned, linesDelta, 0, 0, false);
 
                 _audio.PlayClear(_combo);
                 foreach (ClearedCellInfo cleared in res.ClearedCells)
@@ -659,9 +738,11 @@ namespace BlockBurst.Gameplay
                 if (_progress.HapticsEnabled) StartCoroutine(ParticleBurstFX.ShakeRect(_boardFrameRect, 14f, 0.25f));
 
                 _progress.Hammers = Mathf.Max(0, _progress.Hammers - 1);
-                _progress.Xp += smashed.Count * 15;
+                int smashXp = smashed.Count * 15;
+                _progress.Xp += smashXp;
                 CheckLevelUp();
                 _progress.Save();
+                OnProgressDelta?.Invoke(_score, smashXp, 0, 0, -1, 0, false);
 
                 _hammerMode = false;
                 StartCoroutine(PostHammerResolveSequence());
@@ -750,11 +831,23 @@ namespace BlockBurst.Gameplay
             {
                 if (_progress.Coins >= 100)
                 {
-                    _progress.Coins -= 100;
-                    _progress.Hammers += 1;
-                    _progress.Save();
-                    _hammerMode = true;
-                    RefreshHud();
+                    if (OnInlineConsumableRequested != null)
+                    {
+                        OnInlineConsumableRequested.Invoke("hammer", () =>
+                        {
+                            _hammerMode = true;
+                            RefreshBoardAndGhostVisuals(null);
+                            RefreshHud();
+                        });
+                    }
+                    else
+                    {
+                        _progress.Coins -= 100;
+                        _progress.Hammers += 1;
+                        _progress.Save();
+                        _hammerMode = true;
+                        RefreshHud();
+                    }
                 }
                 else
                 {
@@ -772,10 +865,36 @@ namespace BlockBurst.Gameplay
             if (_paused || _gameOver || _isResolvingLines) return;
             _audio.PlayClick();
 
-            if (_freeRefreshLeft > 0) _freeRefreshLeft--;
-            else if (_progress.Refreshes > 0) { _progress.Refreshes--; _progress.Save(); }
-            else if (_progress.Coins >= 40) { _progress.Coins -= 40; _progress.Save(); }
-            else { OnOpenShopRequested?.Invoke(); return; }
+            if (_freeRefreshLeft > 0)
+            {
+                _freeRefreshLeft--;
+            }
+            else if (_progress.Refreshes > 0)
+            {
+                _progress.Refreshes--;
+                _progress.Save();
+                OnProgressDelta?.Invoke(_score, 0, 0, 0, 0, -1, false);
+            }
+            else if (_progress.Coins >= 40)
+            {
+                if (OnInlineConsumableRequested != null)
+                {
+                    OnInlineConsumableRequested.Invoke("single_refresh", () =>
+                    {
+                        _queue = _model.GenerateQueue(_progress.Level);
+                        RefreshQueueVisuals();
+                        RefreshHud();
+                    });
+                    return;
+                }
+                _progress.Coins -= 40;
+                _progress.Save();
+            }
+            else
+            {
+                OnOpenShopRequested?.Invoke();
+                return;
+            }
 
             _queue = _model.GenerateQueue(_progress.Level);
             RefreshQueueVisuals();
@@ -886,7 +1005,10 @@ namespace BlockBurst.Gameplay
         {
             _scoreText.text = _score.ToString("N0");
             _highScoreText.text = Mathf.Max(_progress.HighScore, _score).ToString("N0");
-            _coinsText.text = _progress.Coins.ToString();
+            _coinsText.text = _progress.Coins.ToString("N0");
+            if (_profNameText != null) _profNameText.text = _progress.PlayerName;
+            if (_profInitText != null) _profInitText.text = _progress.GetInitials();
+            if (_profAvatarImg != null) _profAvatarImg.color = GamePalette.GetAvatarColor(_progress.AvatarId);
             _levelText.text = $"LVL {_progress.Level}";
             _xpFillImg.fillAmount = Mathf.Clamp01((float)_progress.Xp / BoardModel.XpRequiredForLevel(_progress.Level));
 

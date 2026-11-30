@@ -1,6 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Coins, RefreshCw, Sparkles, Volume2, VolumeX, X, Zap } from 'lucide-react';
-import type { BoardThemeId, GameSettings, PlayerProgress } from '../game/types';
+import { Check, Coins, LogOut, RefreshCw, Sparkles, Volume2, VolumeX, Wrench, X, Zap } from 'lucide-react';
+import { useState } from 'react';
+import type {
+  BoardThemeId,
+  BoltId,
+  GameSettings,
+  NutId,
+  PlayerProgress,
+  WalletTransaction,
+} from '../game/types';
 import type { ActiveModal } from './FrontPage';
 import { HammerIcon } from './NavIcons';
 
@@ -8,24 +16,26 @@ interface ModalsProps {
   activeModal: ActiveModal;
   settings: GameSettings;
   progress: PlayerProgress;
+  transactions: WalletTransaction[];
   dailyAvailable: boolean;
   onClose: () => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
   onClaimDaily: () => void;
-  onBuyHammer: () => void;
-  onBuyRefresh: () => void;
-  onSelectOrBuyTheme: (theme: BoardThemeId, cost: number) => void;
+  onBuyConsumable: (itemId: 'hammer' | 'refresh_pack') => void;
+  onBuyOrEquip: (category: 'theme' | 'nut' | 'bolt', itemId: string, unlocked: boolean) => void;
+  onTopupBundle: (bundleId: string) => void;
   onResetProgress: () => void;
+  onLogout: () => void;
 }
 
 const DAILY_REWARDS = [
-  { day: 1, coins: 100, hammers: 0, label: '100 Coins' },
-  { day: 2, coins: 150, hammers: 1, label: '150 + Hammer' },
-  { day: 3, coins: 220, hammers: 0, label: '220 Coins' },
-  { day: 4, coins: 250, hammers: 1, label: '250 + Hammer' },
-  { day: 5, coins: 350, hammers: 0, label: '350 Coins' },
-  { day: 6, coins: 400, hammers: 2, label: '400 + 2 Hammers' },
-  { day: 7, coins: 750, hammers: 3, label: 'Mega Chest!' },
+  { day: 1, label: '100 Coins' },
+  { day: 2, label: '150 + Hammer' },
+  { day: 3, label: '220 Coins' },
+  { day: 4, label: '250 + Hammer' },
+  { day: 5, label: '350 Coins' },
+  { day: 6, label: '400 + 2 Hammers' },
+  { day: 7, label: 'Mega Chest!' },
 ];
 
 const SHOP_THEMES: Array<{
@@ -35,52 +45,54 @@ const SHOP_THEMES: Array<{
   previewGrad: string;
   border: string;
 }> = [
-  {
-    id: 'sapphire',
-    name: 'Midnight Sapphire',
-    cost: 0,
-    previewGrad: 'linear-gradient(135deg, #2b3a63, #151d36)',
-    border: '#9AB8EC',
-  },
-  {
-    id: 'cosmic',
-    name: 'Cosmic Amethyst',
-    cost: 250,
-    previewGrad: 'linear-gradient(135deg, #4b2b82, #1c1238)',
-    border: '#D896F8',
-  },
-  {
-    id: 'emerald',
-    name: 'Emerald Prism',
-    cost: 400,
-    previewGrad: 'linear-gradient(135deg, #226658, #0e2824)',
-    border: '#66EEB2',
-  },
-  {
-    id: 'solar',
-    name: 'Solar Gold',
-    cost: 600,
-    previewGrad: 'linear-gradient(135deg, #694926, #241810)',
-    border: '#FBCF38',
-  },
+  { id: 'sapphire', name: 'Midnight Sapphire', cost: 0, previewGrad: 'linear-gradient(135deg, #2b3a63, #151d36)', border: '#9AB8EC' },
+  { id: 'cosmic', name: 'Cosmic Amethyst', cost: 250, previewGrad: 'linear-gradient(135deg, #4b2b82, #1c1238)', border: '#D896F8' },
+  { id: 'emerald', name: 'Emerald Prism', cost: 400, previewGrad: 'linear-gradient(135deg, #226658, #0e2824)', border: '#66EEB2' },
+  { id: 'solar', name: 'Solar Gold', cost: 600, previewGrad: 'linear-gradient(135deg, #694926, #241810)', border: '#FBCF38' },
+];
+
+const SHOP_NUTS: Array<{ id: NutId; name: string; cost: number; color: string }> = [
+  { id: 'steel_hex', name: 'Steel Hex Nut', cost: 0, color: '#9EB6DB' },
+  { id: 'gold_hex', name: '24K Gold Nut', cost: 180, color: '#FBCF38' },
+  { id: 'titanium', name: 'Titanium Core', cost: 320, color: '#80F2FC' },
+  { id: 'plasma_nut', name: 'Amethyst Plasma', cost: 480, color: '#D896F8' },
+];
+
+const SHOP_BOLTS: Array<{ id: BoltId; name: string; cost: number; color: string }> = [
+  { id: 'chrome_bolt', name: 'Chrome Bolt', cost: 0, color: '#C6D9F5' },
+  { id: 'brass_bolt', name: 'Royal Brass Bolt', cost: 160, color: '#F59E0B' },
+  { id: 'cyber_bolt', name: 'Cyber Cyan Bolt', cost: 300, color: '#26C6FF' },
+  { id: 'ruby_bolt', name: 'Ruby Lock Bolt', cost: 450, color: '#E61C4E' },
+];
+
+const COIN_BUNDLES = [
+  { id: 'starter_pouch', name: 'Starter Coin Pouch', coins: 500, badge: 'BONUS PACK' },
+  { id: 'gem_chest', name: 'Gem Chest Pack', coins: 1200, badge: 'POPULAR' },
+  { id: 'royal_vault', name: 'Royal Block Vault', coins: 3000, badge: 'MEGA VALUE' },
 ];
 
 export function GameModals({
   activeModal,
   settings,
   progress,
+  transactions,
   dailyAvailable,
   onClose,
   onUpdateSettings,
   onClaimDaily,
-  onBuyHammer,
-  onBuyRefresh,
-  onSelectOrBuyTheme,
+  onBuyConsumable,
+  onBuyOrEquip,
+  onTopupBundle,
   onResetProgress,
+  onLogout,
 }: ModalsProps) {
+  const [shopTab, setShopTab] = useState<'shop' | 'hardware' | 'wallet'>('shop');
+  const isShopOrWallet = activeModal === 'shop' || activeModal === 'wallet';
+  const effectiveTab = activeModal === 'wallet' ? 'wallet' : shopTab;
+
   return (
     <AnimatePresence>
-      {activeModal !== null && (
+      {(activeModal === 'settings' || activeModal === 'daily' || isShopOrWallet) && (
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -94,22 +106,21 @@ export function GameModals({
             exit={{ scale: 0.92, y: 14, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 270, damping: 23 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[400px] max-h-[85dvh] flex flex-col rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#263563] to-[#131B38] shadow-[0_26px_64px_rgba(0,0,0,0.8)] overflow-hidden"
+            className="relative w-full max-w-[420px] max-h-[86dvh] flex flex-col rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#263563] to-[#131B38] shadow-[0_26px_64px_rgba(0,0,0,0.8)] overflow-hidden"
           >
             {/* Header Bar */}
             <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-[#1B274C]/70">
-              <div className="flex items-center gap-2.5">
-                <h2 className="font-display font-bold text-2xl text-white tracking-wide text-outline-dark">
-                  {activeModal === 'settings' && 'Settings'}
-                  {activeModal === 'daily' && 'Daily Rewards'}
-                  {activeModal === 'shop' && 'Power Shop'}
-                </h2>
-              </div>
+              <h2 className="font-display font-bold text-2xl text-white tracking-wide text-outline-dark">
+                {activeModal === 'settings' && 'Settings'}
+                {activeModal === 'daily' && 'Daily Rewards'}
+                {activeModal === 'shop' && 'Shop & Gear'}
+                {activeModal === 'wallet' && 'Coin Wallet'}
+              </h2>
 
               <div className="flex items-center gap-2.5">
-                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0E1630]/80 border border-[#FBCF38]/50">
+                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0E1630]/85 border border-[#FBCF38]/55">
                   <Coins className="w-4 h-4 text-[#FBCF38]" />
-                  <span className="font-bold text-sm text-[#FBCF38]">
+                  <span className="font-bold text-sm text-[#FBCF38] tabular-nums">
                     {progress.coins.toLocaleString()}
                   </span>
                 </div>
@@ -124,7 +135,6 @@ export function GameModals({
               </div>
             </div>
 
-            {/* Body */}
             <div className="p-5 overflow-y-auto custom-scroll space-y-4">
               {activeModal === 'settings' && (
                 <>
@@ -147,7 +157,6 @@ export function GameModals({
                     </div>
                   </div>
 
-                  {/* Sound Effects */}
                   <button
                     type="button"
                     onClick={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
@@ -163,16 +172,13 @@ export function GameModals({
                     </div>
                     <span
                       className={`px-3 py-1 rounded-full text-xs font-extrabold ${
-                        settings.soundEnabled
-                          ? 'bg-[#20BF49] text-white'
-                          : 'bg-slate-600 text-slate-200'
+                        settings.soundEnabled ? 'bg-[#20BF49] text-white' : 'bg-slate-600 text-slate-200'
                       }`}
                     >
                       {settings.soundEnabled ? 'ON' : 'OFF'}
                     </span>
                   </button>
 
-                  {/* Haptic / Screen Shake */}
                   <button
                     type="button"
                     onClick={() => onUpdateSettings({ hapticsEnabled: !settings.hapticsEnabled })}
@@ -184,16 +190,13 @@ export function GameModals({
                     </div>
                     <span
                       className={`px-3 py-1 rounded-full text-xs font-extrabold ${
-                        settings.hapticsEnabled
-                          ? 'bg-[#20BF49] text-white'
-                          : 'bg-slate-600 text-slate-200'
+                        settings.hapticsEnabled ? 'bg-[#20BF49] text-white' : 'bg-slate-600 text-slate-200'
                       }`}
                     >
                       {settings.hapticsEnabled ? 'ON' : 'OFF'}
                     </span>
                   </button>
 
-                  {/* Ghost Placement Preview */}
                   <button
                     type="button"
                     onClick={() => onUpdateSettings({ ghostPreview: !settings.ghostPreview })}
@@ -201,26 +204,31 @@ export function GameModals({
                   >
                     <div className="flex items-center gap-3">
                       <Sparkles className="w-5 h-5 text-[#D896F8]" />
-                      <span className="font-bold text-white">Snap & Line Clear Preview</span>
+                      <span className="font-bold text-white">Landing Ghost & Line Clear Preview</span>
                     </div>
                     <span
                       className={`px-3 py-1 rounded-full text-xs font-extrabold ${
-                        settings.ghostPreview
-                          ? 'bg-[#20BF49] text-white'
-                          : 'bg-slate-600 text-slate-200'
+                        settings.ghostPreview ? 'bg-[#20BF49] text-white' : 'bg-slate-600 text-slate-200'
                       }`}
                     >
                       {settings.ghostPreview ? 'ON' : 'OFF'}
                     </span>
                   </button>
 
-                  <div className="pt-2">
+                  <div className="grid grid-cols-2 gap-2.5 pt-2">
                     <button
                       type="button"
                       onClick={onResetProgress}
-                      className="w-full py-2.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold text-sm hover:bg-rose-500/30 transition cursor-pointer"
+                      className="py-2.5 rounded-xl bg-amber-500/15 border border-amber-400/40 text-amber-200 font-bold text-xs hover:bg-amber-500/25 transition cursor-pointer"
                     >
-                      Reset Saved Progress
+                      Reset Score & Level
+                    </button>
+                    <button
+                      type="button"
+                      onClick={onLogout}
+                      className="py-2.5 rounded-xl bg-rose-500/20 border border-rose-400/40 text-rose-200 font-bold text-xs flex items-center justify-center gap-1.5 hover:bg-rose-500/30 transition cursor-pointer"
+                    >
+                      <LogOut className="w-3.5 h-3.5" /> Logout
                     </button>
                   </div>
                 </>
@@ -280,107 +288,301 @@ export function GameModals({
                 </>
               )}
 
-              {activeModal === 'shop' && (
+              {isShopOrWallet && (
                 <>
-                  <div className="space-y-2.5">
-                    <div className="text-xs uppercase tracking-wider text-[#90A8E0] font-extrabold">
-                      Power-Ups
+                  {/* Shop Sub-Tabs */}
+                  {activeModal === 'shop' && (
+                    <div className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-[#0D142C]/85 border border-white/10">
+                      {[
+                        { id: 'shop', label: 'Boosters & Themes' },
+                        { id: 'hardware', label: 'Nuts & Bolts' },
+                        { id: 'wallet', label: 'Coin Wallet' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setShopTab(tab.id as 'shop' | 'hardware' | 'wallet')}
+                          className={`py-2 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
+                            effectiveTab === tab.id
+                              ? 'bg-[#267CE0] text-white shadow'
+                              : 'text-[#9BB4E8] hover:text-white'
+                          }`}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
                     </div>
+                  )}
 
-                    <div className="flex items-center justify-between p-3 rounded-2xl bg-[#162144] border border-white/10">
-                      <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-xl slate-btn-bevel flex items-center justify-center">
-                          <HammerIcon />
+                  {effectiveTab === 'shop' && (
+                    <>
+                      <div className="space-y-2.5">
+                        <div className="text-xs uppercase tracking-wider text-[#90A8E0] font-extrabold">
+                          Power-Ups
                         </div>
-                        <div>
-                          <div className="font-bold text-white">Hammer Smash (Owned: {progress.hammers})</div>
-                          <div className="text-xs text-[#9BB4E8]">Clears a 3×3 block zone anytime</div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={progress.coins < 100}
-                        onClick={onBuyHammer}
-                        className={`px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1 transition ${
-                          progress.coins >= 100
-                            ? 'bg-[#FBCF38] text-[#1A1302] hover:brightness-110 cursor-pointer active:scale-95'
-                            : 'bg-slate-700 text-slate-400 cursor-not-allowed'
-                        }`}
-                      >
-                        <Coins className="w-3.5 h-3.5" /> 100
-                      </button>
-                    </div>
 
-                    <div className="flex items-center justify-between p-3 rounded-2xl bg-[#162144] border border-white/10">
-                      <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-xl slate-btn-bevel flex items-center justify-center">
-                          <RefreshCw className="w-6 h-6 text-[#80F2FC]" />
-                        </div>
-                        <div>
-                          <div className="font-bold text-white">Tray Refresh ×2 (Owned: {progress.refreshes})</div>
-                          <div className="text-xs text-[#9BB4E8]">Swap all 3 tray shapes</div>
-                        </div>
-                      </div>
-                      <button
-                        type="button"
-                        disabled={progress.coins < 80}
-                        onClick={onBuyRefresh}
-                        className={`px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1 transition ${
-                          progress.coins >= 80
-                            ? 'bg-[#FBCF38] text-[#1A1302] hover:brightness-110 cursor-pointer active:scale-95'
-                            : 'bg-slate-700 text-slate-400 cursor-not-allowed'
-                        }`}
-                      >
-                        <Coins className="w-3.5 h-3.5" /> 80
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5 pt-2">
-                    <div className="text-xs uppercase tracking-wider text-[#90A8E0] font-extrabold">
-                      Board Frame Auras
-                    </div>
-                    <div className="grid grid-cols-2 gap-2.5">
-                      {SHOP_THEMES.map((theme) => {
-                        const unlocked = progress.unlockedThemes.includes(theme.id);
-                        const equipped = progress.boardTheme === theme.id;
-
-                        return (
+                        <div className="flex items-center justify-between p-3 rounded-2xl bg-[#162144] border border-white/10">
+                          <div className="flex items-center gap-3">
+                            <div className="w-11 h-11 rounded-xl slate-btn-bevel flex items-center justify-center">
+                              <HammerIcon />
+                            </div>
+                            <div>
+                              <div className="font-bold text-white text-sm">
+                                Hammer Smash (Owned: {progress.hammers})
+                              </div>
+                              <div className="text-xs text-[#9BB4E8]">Clears a 3×3 block zone</div>
+                            </div>
+                          </div>
                           <button
-                            key={theme.id}
                             type="button"
-                            onClick={() => onSelectOrBuyTheme(theme.id, theme.cost)}
-                            disabled={!unlocked && progress.coins < theme.cost}
-                            className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
-                              equipped
-                                ? 'border-[#20BF49] bg-[#1B384A]'
-                                : 'border-white/15 bg-[#152042] hover:border-white/35'
+                            disabled={progress.coins < 100}
+                            onClick={() => onBuyConsumable('hammer')}
+                            className={`px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1 transition ${
+                              progress.coins >= 100
+                                ? 'bg-[#FBCF38] text-[#1A1302] hover:brightness-110 cursor-pointer active:scale-95'
+                                : 'bg-slate-700 text-slate-400 cursor-not-allowed'
                             }`}
                           >
-                            <div
-                              className="w-full h-9 rounded-lg mb-2 border"
-                              style={{
-                                background: theme.previewGrad,
-                                borderColor: theme.border,
-                              }}
-                            />
-                            <div className="font-bold text-xs text-white truncate">
-                              {theme.name}
-                            </div>
-                            <div className="text-[11px] mt-0.5 font-extrabold">
-                              {equipped ? (
-                                <span className="text-[#6FF290]">EQUIPPED</span>
-                              ) : unlocked ? (
-                                <span className="text-[#80F2FC]">TAP TO EQUIP</span>
-                              ) : (
-                                <span className="text-[#FBCF38]">{theme.cost} COINS</span>
-                              )}
-                            </div>
+                            <Coins className="w-3.5 h-3.5" /> 100
                           </button>
-                        );
-                      })}
+                        </div>
+
+                        <div className="flex items-center justify-between p-3 rounded-2xl bg-[#162144] border border-white/10">
+                          <div className="flex items-center gap-3">
+                            <div className="w-11 h-11 rounded-xl slate-btn-bevel flex items-center justify-center">
+                              <RefreshCw className="w-6 h-6 text-[#80F2FC]" />
+                            </div>
+                            <div>
+                              <div className="font-bold text-white text-sm">
+                                Queue Refresh ×2 (Owned: {progress.refreshes})
+                              </div>
+                              <div className="text-xs text-[#9BB4E8]">Swap upcoming 3 shapes</div>
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            disabled={progress.coins < 80}
+                            onClick={() => onBuyConsumable('refresh_pack')}
+                            className={`px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1 transition ${
+                              progress.coins >= 80
+                                ? 'bg-[#FBCF38] text-[#1A1302] hover:brightness-110 cursor-pointer active:scale-95'
+                                : 'bg-slate-700 text-slate-400 cursor-not-allowed'
+                            }`}
+                          >
+                            <Coins className="w-3.5 h-3.5" /> 80
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="space-y-2.5 pt-1">
+                        <div className="text-xs uppercase tracking-wider text-[#90A8E0] font-extrabold">
+                          Board Frame Auras
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {SHOP_THEMES.map((theme) => {
+                            const unlocked = progress.unlockedThemes.includes(theme.id);
+                            const equipped = progress.boardTheme === theme.id;
+
+                            return (
+                              <button
+                                key={theme.id}
+                                type="button"
+                                onClick={() => onBuyOrEquip('theme', theme.id, unlocked)}
+                                disabled={!unlocked && progress.coins < theme.cost}
+                                className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
+                                  equipped
+                                    ? 'border-[#20BF49] bg-[#1B384A]'
+                                    : 'border-white/15 bg-[#152042] hover:border-white/35'
+                                }`}
+                              >
+                                <div
+                                  className="w-full h-9 rounded-lg mb-2 border"
+                                  style={{ background: theme.previewGrad, borderColor: theme.border }}
+                                />
+                                <div className="font-bold text-xs text-white truncate">
+                                  {theme.name}
+                                </div>
+                                <div className="text-[11px] mt-0.5 font-extrabold">
+                                  {equipped ? (
+                                    <span className="text-[#6FF290]">EQUIPPED</span>
+                                  ) : unlocked ? (
+                                    <span className="text-[#80F2FC]">TAP TO EQUIP</span>
+                                  ) : (
+                                    <span className="text-[#FBCF38]">{theme.cost} COINS</span>
+                                  )}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+
+                  {effectiveTab === 'hardware' && (
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-[#90A8E0] font-extrabold">
+                          <Wrench className="w-3.5 h-3.5 text-[#FBCF38]" /> Corner Nuts
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {SHOP_NUTS.map((nut) => {
+                            const unlocked = progress.unlockedNuts.includes(nut.id);
+                            const equipped = progress.equippedNut === nut.id;
+                            return (
+                              <button
+                                key={nut.id}
+                                type="button"
+                                onClick={() => onBuyOrEquip('nut', nut.id, unlocked)}
+                                disabled={!unlocked && progress.coins < nut.cost}
+                                className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
+                                  equipped
+                                    ? 'border-[#20BF49] bg-[#1B384A]'
+                                    : 'border-white/15 bg-[#152042] hover:border-white/35'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 mb-1.5">
+                                  <span
+                                    className="w-6 h-6 rounded-md rotate-12 border-2 border-[#0D1530] inline-block"
+                                    style={{ backgroundColor: nut.color }}
+                                  />
+                                  <span className="font-bold text-xs text-white truncate">{nut.name}</span>
+                                </div>
+                                <div className="text-[11px] font-extrabold">
+                                  {equipped ? (
+                                    <span className="text-[#6FF290]">EQUIPPED</span>
+                                  ) : unlocked ? (
+                                    <span className="text-[#80F2FC]">TAP TO EQUIP</span>
+                                  ) : (
+                                    <span className="text-[#FBCF38]">{nut.cost} COINS</span>
+                                  )}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-1.5 text-xs uppercase tracking-wider text-[#90A8E0] font-extrabold">
+                          <Wrench className="w-3.5 h-3.5 text-[#80F2FC]" /> Corner Bolts
+                        </div>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {SHOP_BOLTS.map((bolt) => {
+                            const unlocked = progress.unlockedBolts.includes(bolt.id);
+                            const equipped = progress.equippedBolt === bolt.id;
+                            return (
+                              <button
+                                key={bolt.id}
+                                type="button"
+                                onClick={() => onBuyOrEquip('bolt', bolt.id, unlocked)}
+                                disabled={!unlocked && progress.coins < bolt.cost}
+                                className={`p-3 rounded-2xl border text-left transition cursor-pointer ${
+                                  equipped
+                                    ? 'border-[#20BF49] bg-[#1B384A]'
+                                    : 'border-white/15 bg-[#152042] hover:border-white/35'
+                                }`}
+                              >
+                                <div className="flex items-center gap-2 mb-1.5">
+                                  <span
+                                    className="w-5 h-5 rounded-full border-2 border-[#0D1530] inline-block"
+                                    style={{ backgroundColor: bolt.color }}
+                                  />
+                                  <span className="font-bold text-xs text-white truncate">{bolt.name}</span>
+                                </div>
+                                <div className="text-[11px] font-extrabold">
+                                  {equipped ? (
+                                    <span className="text-[#6FF290]">EQUIPPED</span>
+                                  ) : unlocked ? (
+                                    <span className="text-[#80F2FC]">TAP TO EQUIP</span>
+                                  ) : (
+                                    <span className="text-[#FBCF38]">{bolt.cost} COINS</span>
+                                  )}
+                                </div>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  )}
+
+                  {effectiveTab === 'wallet' && (
+                    <div className="space-y-4">
+                      <div className="rounded-2xl bg-gradient-to-r from-[#1A2854] to-[#162245] border border-[#FBCF38]/40 p-4 flex items-center justify-between">
+                        <div>
+                          <div className="text-[11px] font-extrabold uppercase text-[#9DC1FF]">
+                            Account Wallet Balance
+                          </div>
+                          <div className="font-display font-bold text-3xl text-[#FBCF38] flex items-center gap-2 mt-0.5">
+                            <Coins className="w-7 h-7" />
+                            {progress.coins.toLocaleString()}
+                          </div>
+                        </div>
+                        <span className="px-3 py-1 rounded-full bg-[#20BF49]/20 border border-[#20BF49]/50 text-[11px] font-extrabold text-[#6FF290]">
+                          SYNCED
+                        </span>
+                      </div>
+
+                      <div className="space-y-2">
+                        <div className="text-xs uppercase tracking-wider text-[#90A8E0] font-extrabold">
+                          Get Coins (Instant Account Top-Up)
+                        </div>
+                        {COIN_BUNDLES.map((pack) => (
+                          <div
+                            key={pack.id}
+                            className="flex items-center justify-between p-3 rounded-2xl bg-[#162144] border border-white/10"
+                          >
+                            <div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-sm text-white">{pack.name}</span>
+                                <span className="px-2 py-0.5 rounded-full bg-[#80F2FC]/15 text-[10px] font-extrabold text-[#80F2FC]">
+                                  {pack.badge}
+                                </span>
+                              </div>
+                              <div className="text-xs text-[#FBCF38] font-bold">
+                                +{pack.coins.toLocaleString()} Coins
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => onTopupBundle(pack.id)}
+                              className="px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#72E844] to-[#1FA83D] border border-[#FCE278] text-white font-display font-bold text-xs cursor-pointer hover:brightness-105 active:scale-95"
+                            >
+                              ADD COINS
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+
+                      {transactions.length > 0 && (
+                        <div className="space-y-1.5">
+                          <div className="text-xs uppercase tracking-wider text-[#90A8E0] font-extrabold">
+                            Recent Transactions
+                          </div>
+                          <div className="rounded-xl bg-[#0D1530]/90 border border-white/10 divide-y divide-white/5">
+                            {transactions.slice(0, 6).map((tx) => (
+                              <div
+                                key={tx.id}
+                                className="flex items-center justify-between px-3 py-2 text-xs"
+                              >
+                                <span className="text-slate-200 font-semibold truncate pr-2">
+                                  {tx.reason}
+                                </span>
+                                <span
+                                  className={`font-extrabold tabular-nums shrink-0 ${
+                                    tx.amount >= 0 ? 'text-[#6FF290]' : 'text-rose-300'
+                                  }`}
+                                >
+                                  {tx.amount >= 0 ? `+${tx.amount}` : tx.amount}
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
                 </>
               )}
             </div>
@@ -390,4 +592,3 @@ export function GameModals({
     </AnimatePresence>
   );
 }
-

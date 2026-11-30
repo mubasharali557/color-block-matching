@@ -1,6 +1,10 @@
 # Dependencies & builds
 node_modules/
 react-frontend/dist/
+backend/data/
+*.db
+*.db-wal
+*.db-shm
 *.local
 
 # Unity generated folders
@@ -17,3 +21,4 @@ unity-game/*.sln
 # OS & editor files
 .DS_Store
 Thumbs.db
+

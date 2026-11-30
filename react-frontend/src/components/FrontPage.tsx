@@ -1,15 +1,17 @@
 import { motion } from 'framer-motion';
-import { Coins } from 'lucide-react';
+import { Coins, Plus } from 'lucide-react';
 import { xpRequiredForLevel } from '../game/engine';
-import type { PlayerProgress } from '../game/types';
+import type { PlayerProgress, UserAccount } from '../game/types';
 import { ASSETS } from '../theme/palette';
+import { AvatarBadge } from './AvatarBadge';
 import { FloatingBackgroundBlocks } from './FloatingBackgroundBlocks';
 import { HeroLogo } from './HeroLogo';
 import { ChestIcon, GearIcon, ShopCartIcon } from './NavIcons';
 
-export type ActiveModal = 'settings' | 'daily' | 'shop' | null;
+export type ActiveModal = 'settings' | 'daily' | 'shop' | 'wallet' | 'profile' | null;
 
 interface FrontPageProps {
+  user: UserAccount;
   progress: PlayerProgress;
   dailyAvailable: boolean;
   onPlay: () => void;
@@ -17,6 +19,7 @@ interface FrontPageProps {
 }
 
 export function FrontPage({
+  user,
   progress,
   dailyAvailable,
   onPlay,
@@ -48,20 +51,38 @@ export function FrontPage({
       {/* Floating animated 3D block clusters framed symmetrically around center stage */}
       <FloatingBackgroundBlocks />
 
-      {/* Subtle Top Status Pill (High Score & Coins) */}
+      {/* Header Bar: Profile Identity (left) & Coin Wallet (right) */}
       <motion.div
         initial={{ y: -12, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
-        transition={{ delay: 0.15, duration: 0.35 }}
-        className="relative z-30 w-full max-w-[520px] flex items-center justify-end px-4 pt-3 sm:pt-4 pointer-events-none"
+        transition={{ delay: 0.12, duration: 0.35 }}
+        className="relative z-30 w-full max-w-[520px] flex items-center justify-between gap-2 px-4 pt-3 sm:pt-4 pointer-events-none"
       >
-        <button
+        {/* Profile Avatar + Name Pill */}
+        <motion.button
           type="button"
-          onClick={() => onOpenModal('shop')}
-          className="pointer-events-auto flex items-center gap-3 px-3.5 py-1.5 rounded-full bg-[#131D3E]/80 backdrop-blur-md border border-[#8CB4F8]/30 shadow-[0_6px_18px_rgba(4,8,24,0.45)] hover:border-[#FBCF38]/60 hover:bg-[#1A2752]/90 transition cursor-pointer"
+          whileHover={{ scale: 1.03 }}
+          whileTap={{ scale: 0.96 }}
+          onClick={() => onOpenModal('profile')}
+          className="pointer-events-auto flex items-center gap-2.5 pr-3.5 pl-1.5 py-1 rounded-full bg-[#131D3E]/85 backdrop-blur-md border border-[#8CB4F8]/35 shadow-[0_6px_18px_rgba(4,8,24,0.45)] hover:border-[#80F2FC]/70 transition cursor-pointer max-w-[58%]"
+        >
+          <AvatarBadge avatarId={user.avatarId} sizeClass="w-8 h-8 shrink-0" />
+          <div className="text-left min-w-0 leading-tight">
+            <div className="text-xs font-extrabold text-white truncate">{user.name}</div>
+            <div className="text-[10px] font-bold text-[#80F2FC] truncate">@{user.username}</div>
+          </div>
+        </motion.button>
+
+        {/* Coin Wallet + Best Score Pill */}
+        <motion.button
+          type="button"
+          whileHover={{ scale: 1.04 }}
+          whileTap={{ scale: 0.95 }}
+          onClick={() => onOpenModal('wallet')}
+          className="pointer-events-auto flex items-center gap-2.5 px-3 py-1.5 rounded-full bg-[#131D3E]/85 backdrop-blur-md border border-[#FBCF38]/45 shadow-[0_6px_18px_rgba(4,8,24,0.45)] hover:border-[#FBCF38]/80 transition cursor-pointer"
         >
           {progress.highScore > 0 && (
-            <span className="flex items-center gap-1.5 pr-2.5 border-r border-white/15">
+            <span className="hidden sm:flex items-center gap-1 pr-2.5 border-r border-white/15">
               <img src={ASSETS.iconCrown} alt="" className="w-4 h-4 object-contain" />
               <span className="text-xs font-extrabold text-[#FBCF38] tabular-nums">
                 {progress.highScore.toLocaleString()}
@@ -74,7 +95,10 @@ export function FrontPage({
               {progress.coins.toLocaleString()}
             </span>
           </span>
-        </button>
+          <span className="w-4 h-4 rounded-full bg-[#20BF49] flex items-center justify-center text-white">
+            <Plus className="w-3 h-3 stroke-[3]" />
+          </span>
+        </motion.button>
       </motion.div>
 
       {/* Main Centered Responsive Column */}

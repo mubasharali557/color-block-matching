@@ -8,6 +8,11 @@ namespace BlockBurst.UI
     public sealed class FrontPageView : MonoBehaviour
     {
         private Text _levelText;
+        private Text _profileNameText;
+        private Text _profileUserText;
+        private Text _avatarInitText;
+        private Image _avatarBg;
+        private Text _walletCoinsText;
         private GameObject _dailyDot;
         private RectTransform _playButtonRect;
 
@@ -15,6 +20,8 @@ namespace BlockBurst.UI
         public event Action OnSettingsClicked;
         public event Action OnDailyClicked;
         public event Action OnShopClicked;
+        public event Action OnProfileClicked;
+        public event Action OnWalletClicked;
 
         public void Build(Transform rootCanvas)
         {
@@ -34,6 +41,52 @@ namespace BlockBurst.UI
             vignette.rectTransform.anchorMax = Vector2.one;
             vignette.rectTransform.offsetMin = Vector2.zero;
             vignette.rectTransform.offsetMax = Vector2.zero;
+
+            // Top Account Header: Profile Pill (Left) + Coin Wallet Pill (Right)
+            Sprite pillSprite = GamePalette.GetFallbackRoundedSprite();
+            Button profileBtn = UIBuilderHelper.CreateButton("BtnProfile", root, pillSprite, new Color(0.09f, 0.15f, 0.34f, 0.90f), Vector2.zero, new Vector2(440f, 102f));
+            RectTransform profRt = profileBtn.GetComponent<RectTransform>();
+            profRt.anchorMin = new Vector2(0f, 1f);
+            profRt.anchorMax = new Vector2(0f, 1f);
+            profRt.anchoredPosition = new Vector2(260f, -86f);
+            profileBtn.onClick.AddListener(() => OnProfileClicked?.Invoke());
+
+            _avatarBg = UIBuilderHelper.CreateImage("AvatarBg", profRt, pillSprite, GamePalette.Hex("#14B2FC"), Image.Type.Sliced);
+            _avatarBg.rectTransform.anchoredPosition = new Vector2(-160f, 0f);
+            _avatarBg.rectTransform.sizeDelta = new Vector2(76f, 76f);
+            _avatarInitText = UIBuilderHelper.CreateLabel("TxtInit", _avatarBg.rectTransform, "PL", 30, Color.white);
+            _avatarInitText.rectTransform.sizeDelta = new Vector2(70f, 66f);
+
+            _profileNameText = UIBuilderHelper.CreateLabel("TxtProfName", profRt, "Player", 28, Color.white, TextAnchor.MiddleLeft);
+            _profileNameText.rectTransform.anchoredPosition = new Vector2(45f, 17f);
+            _profileNameText.rectTransform.sizeDelta = new Vector2(310f, 38f);
+
+            _profileUserText = UIBuilderHelper.CreateLabel("TxtProfUser", profRt, "@player • PROFILE", 20, GamePalette.AccentCyan, TextAnchor.MiddleLeft);
+            _profileUserText.rectTransform.anchoredPosition = new Vector2(45f, -19f);
+            _profileUserText.rectTransform.sizeDelta = new Vector2(310f, 32f);
+
+            Button walletBtn = UIBuilderHelper.CreateButton("BtnWallet", root, pillSprite, new Color(0.11f, 0.17f, 0.36f, 0.92f), Vector2.zero, new Vector2(310f, 96f));
+            RectTransform wallRt = walletBtn.GetComponent<RectTransform>();
+            wallRt.anchorMin = new Vector2(1f, 1f);
+            wallRt.anchorMax = new Vector2(1f, 1f);
+            wallRt.anchoredPosition = new Vector2(-195f, -86f);
+            walletBtn.onClick.AddListener(() => OnWalletClicked?.Invoke());
+
+            Image coinDot = UIBuilderHelper.CreateImage("CoinDot", wallRt, pillSprite, GamePalette.AccentGold, Image.Type.Sliced);
+            coinDot.rectTransform.anchoredPosition = new Vector2(-106f, 0f);
+            coinDot.rectTransform.sizeDelta = new Vector2(46f, 46f);
+            Text coinC = UIBuilderHelper.CreateLabel("TxtC", coinDot.rectTransform, "C", 26, GamePalette.Hex("#472A00"));
+            coinC.rectTransform.sizeDelta = new Vector2(40f, 40f);
+
+            _walletCoinsText = UIBuilderHelper.CreateLabel("TxtCoins", wallRt, "250", 34, Color.white, TextAnchor.MiddleLeft);
+            _walletCoinsText.rectTransform.anchoredPosition = new Vector2(10f, 0f);
+            _walletCoinsText.rectTransform.sizeDelta = new Vector2(150f, 52f);
+
+            Image plusBadge = UIBuilderHelper.CreateImage("PlusBadge", wallRt, pillSprite, GamePalette.PlayGreen, Image.Type.Sliced);
+            plusBadge.rectTransform.anchoredPosition = new Vector2(114f, 0f);
+            plusBadge.rectTransform.sizeDelta = new Vector2(44f, 44f);
+            Text plusTxt = UIBuilderHelper.CreateLabel("TxtPlus", plusBadge.rectTransform, "+", 30, Color.white);
+            plusTxt.rectTransform.sizeDelta = new Vector2(40f, 40f);
 
             // Floating glowing 3D block clusters matching reference image 2
             SpawnFloatingCluster(root, "ClusterTopLeftRed", BlockColor.Red, new Vector2(-415f, 360f), -32f, 0f, new[] { new Vector2Int(0,0), new Vector2Int(0,1), new Vector2Int(0,2) });
@@ -108,6 +161,11 @@ namespace BlockBurst.UI
         {
             if (_levelText != null) _levelText.text = $"LEVEL {progress.Level}";
             if (_dailyDot != null) _dailyDot.SetActive(dailyAvailable);
+            if (_profileNameText != null) _profileNameText.text = progress.PlayerName;
+            if (_profileUserText != null) _profileUserText.text = $"@{progress.Username} • LVL {progress.Level}";
+            if (_avatarInitText != null) _avatarInitText.text = progress.GetInitials();
+            if (_avatarBg != null) _avatarBg.color = GamePalette.GetAvatarColor(progress.AvatarId);
+            if (_walletCoinsText != null) _walletCoinsText.text = progress.Coins.ToString("N0");
         }
 
         private void Update()

@@ -24,7 +24,15 @@ namespace BlockBurst.Core
 
     public sealed class PlayerProgressData
     {
+        public string AuthToken = "";
+        public string UserId = "";
+        public string PlayerName = "Player";
+        public string Username = "player";
+        public string Email = "";
+        public string AvatarId = "cyan";
+
         public int HighScore;
+        public int CurrentScore;
         public int Level = 1;
         public int Xp;
         public int Coins = 250;
@@ -33,19 +41,52 @@ namespace BlockBurst.Core
         public int DailyStreak;
         public string LastDailyClaimDate = "";
         public BoardThemeId ActiveTheme = BoardThemeId.Sapphire;
+        public NutId EquippedNut = NutId.SteelHex;
+        public BoltId EquippedBolt = BoltId.ChromeBolt;
         public bool SoundEnabled = true;
         public bool HapticsEnabled = true;
         public bool GhostPreview = true;
         public int UnlockedThemesMask = 1;
+        public int UnlockedNutsMask = 1;
+        public int UnlockedBoltsMask = 1;
+        public int AchievementsCount;
+        public int GamesPlayed;
+        public int LinesClearedTotal;
+
+        public bool IsLoggedIn => !string.IsNullOrEmpty(AuthToken) && !string.IsNullOrEmpty(UserId);
 
         public bool IsThemeUnlocked(BoardThemeId id) => (UnlockedThemesMask & (1 << (int)id)) != 0;
         public void UnlockTheme(BoardThemeId id) => UnlockedThemesMask |= (1 << (int)id);
+
+        public bool IsNutUnlocked(NutId id) => (UnlockedNutsMask & (1 << (int)id)) != 0;
+        public void UnlockNut(NutId id) => UnlockedNutsMask |= (1 << (int)id);
+
+        public bool IsBoltUnlocked(BoltId id) => (UnlockedBoltsMask & (1 << (int)id)) != 0;
+        public void UnlockBolt(BoltId id) => UnlockedBoltsMask |= (1 << (int)id);
+
+        public string GetInitials()
+        {
+            if (string.IsNullOrWhiteSpace(PlayerName)) return "PL";
+            string[] parts = PlayerName.Trim().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length >= 2)
+                return $"{char.ToUpperInvariant(parts[0][0])}{char.ToUpperInvariant(parts[1][0])}";
+            return parts[0].Length >= 2
+                ? parts[0].Substring(0, 2).ToUpperInvariant()
+                : parts[0].ToUpperInvariant();
+        }
 
         public static PlayerProgressData Load()
         {
             return new PlayerProgressData
             {
+                AuthToken = PlayerPrefs.GetString("bb_auth_token", ""),
+                UserId = PlayerPrefs.GetString("bb_user_id", ""),
+                PlayerName = PlayerPrefs.GetString("bb_player_name", "Player"),
+                Username = PlayerPrefs.GetString("bb_username", "player"),
+                Email = PlayerPrefs.GetString("bb_email", ""),
+                AvatarId = PlayerPrefs.GetString("bb_avatar_id", "cyan"),
                 HighScore = PlayerPrefs.GetInt("bb_high_score", 0),
+                CurrentScore = PlayerPrefs.GetInt("bb_current_score", 0),
                 Level = Mathf.Max(1, PlayerPrefs.GetInt("bb_level", 1)),
                 Xp = PlayerPrefs.GetInt("bb_xp", 0),
                 Coins = PlayerPrefs.GetInt("bb_coins", 250),
@@ -54,16 +95,30 @@ namespace BlockBurst.Core
                 DailyStreak = PlayerPrefs.GetInt("bb_daily_streak", 0),
                 LastDailyClaimDate = PlayerPrefs.GetString("bb_daily_date", ""),
                 ActiveTheme = (BoardThemeId)PlayerPrefs.GetInt("bb_theme", 0),
+                EquippedNut = (NutId)PlayerPrefs.GetInt("bb_equipped_nut", 0),
+                EquippedBolt = (BoltId)PlayerPrefs.GetInt("bb_equipped_bolt", 0),
                 SoundEnabled = PlayerPrefs.GetInt("bb_sound", 1) == 1,
                 HapticsEnabled = PlayerPrefs.GetInt("bb_haptics", 1) == 1,
                 GhostPreview = PlayerPrefs.GetInt("bb_ghost", 1) == 1,
-                UnlockedThemesMask = Mathf.Max(1, PlayerPrefs.GetInt("bb_unlocked_themes", 1))
+                UnlockedThemesMask = Mathf.Max(1, PlayerPrefs.GetInt("bb_unlocked_themes", 1)),
+                UnlockedNutsMask = Mathf.Max(1, PlayerPrefs.GetInt("bb_unlocked_nuts", 1)),
+                UnlockedBoltsMask = Mathf.Max(1, PlayerPrefs.GetInt("bb_unlocked_bolts", 1)),
+                AchievementsCount = PlayerPrefs.GetInt("bb_achievements_count", 0),
+                GamesPlayed = PlayerPrefs.GetInt("bb_games_played", 0),
+                LinesClearedTotal = PlayerPrefs.GetInt("bb_lines_total", 0)
             };
         }
 
         public void Save()
         {
+            PlayerPrefs.SetString("bb_auth_token", AuthToken ?? "");
+            PlayerPrefs.SetString("bb_user_id", UserId ?? "");
+            PlayerPrefs.SetString("bb_player_name", PlayerName ?? "Player");
+            PlayerPrefs.SetString("bb_username", Username ?? "player");
+            PlayerPrefs.SetString("bb_email", Email ?? "");
+            PlayerPrefs.SetString("bb_avatar_id", AvatarId ?? "cyan");
             PlayerPrefs.SetInt("bb_high_score", HighScore);
+            PlayerPrefs.SetInt("bb_current_score", CurrentScore);
             PlayerPrefs.SetInt("bb_level", Level);
             PlayerPrefs.SetInt("bb_xp", Xp);
             PlayerPrefs.SetInt("bb_coins", Coins);
@@ -72,16 +127,39 @@ namespace BlockBurst.Core
             PlayerPrefs.SetInt("bb_daily_streak", DailyStreak);
             PlayerPrefs.SetString("bb_daily_date", LastDailyClaimDate ?? "");
             PlayerPrefs.SetInt("bb_theme", (int)ActiveTheme);
+            PlayerPrefs.SetInt("bb_equipped_nut", (int)EquippedNut);
+            PlayerPrefs.SetInt("bb_equipped_bolt", (int)EquippedBolt);
             PlayerPrefs.SetInt("bb_sound", SoundEnabled ? 1 : 0);
             PlayerPrefs.SetInt("bb_haptics", HapticsEnabled ? 1 : 0);
             PlayerPrefs.SetInt("bb_ghost", GhostPreview ? 1 : 0);
             PlayerPrefs.SetInt("bb_unlocked_themes", UnlockedThemesMask);
+            PlayerPrefs.SetInt("bb_unlocked_nuts", UnlockedNutsMask);
+            PlayerPrefs.SetInt("bb_unlocked_bolts", UnlockedBoltsMask);
+            PlayerPrefs.SetInt("bb_achievements_count", AchievementsCount);
+            PlayerPrefs.SetInt("bb_games_played", GamesPlayed);
+            PlayerPrefs.SetInt("bb_lines_total", LinesClearedTotal);
             PlayerPrefs.Save();
         }
 
         public void ResetProgress()
         {
             HighScore = 0;
+            CurrentScore = 0;
+            Level = 1;
+            Xp = 0;
+            Save();
+        }
+
+        public void ClearSession()
+        {
+            AuthToken = "";
+            UserId = "";
+            PlayerName = "Player";
+            Username = "player";
+            Email = "";
+            AvatarId = "cyan";
+            HighScore = 0;
+            CurrentScore = 0;
             Level = 1;
             Xp = 0;
             Coins = 250;
@@ -90,7 +168,14 @@ namespace BlockBurst.Core
             DailyStreak = 0;
             LastDailyClaimDate = "";
             ActiveTheme = BoardThemeId.Sapphire;
+            EquippedNut = NutId.SteelHex;
+            EquippedBolt = BoltId.ChromeBolt;
             UnlockedThemesMask = 1;
+            UnlockedNutsMask = 1;
+            UnlockedBoltsMask = 1;
+            AchievementsCount = 0;
+            GamesPlayed = 0;
+            LinesClearedTotal = 0;
             Save();
         }
     }
