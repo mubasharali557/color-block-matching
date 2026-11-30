@@ -15,6 +15,14 @@
     user-select: none;
   }
 
+  input,
+  textarea,
+  select {
+    -webkit-user-select: text;
+    user-select: text;
+    touch-action: manipulation;
+  }
+
   html,
   body,
   #root {

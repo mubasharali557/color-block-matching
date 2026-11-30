@@ -97,7 +97,7 @@ export function GameModals({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040714]/75 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#040714]/75 backdrop-blur-md"
           onClick={onClose}
         >
           <motion.div
@@ -106,21 +106,21 @@ export function GameModals({
             exit={{ scale: 0.92, y: 14, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 270, damping: 23 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[420px] max-h-[86dvh] flex flex-col rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#263563] to-[#131B38] shadow-[0_26px_64px_rgba(0,0,0,0.8)] overflow-hidden"
+            className="relative w-full max-w-[420px] max-h-[90dvh] flex flex-col rounded-[22px] sm:rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#263563] to-[#131B38] shadow-[0_26px_64px_rgba(0,0,0,0.8)] overflow-hidden"
           >
             {/* Header Bar */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-[#1B274C]/70">
-              <h2 className="font-display font-bold text-2xl text-white tracking-wide text-outline-dark">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/10 bg-[#1B274C]/70">
+              <h2 className="font-display font-bold text-xl sm:text-2xl text-white tracking-wide text-outline-dark">
                 {activeModal === 'settings' && 'Settings'}
                 {activeModal === 'daily' && 'Daily Rewards'}
                 {activeModal === 'shop' && 'Shop & Gear'}
                 {activeModal === 'wallet' && 'Coin Wallet'}
               </h2>
 
-              <div className="flex items-center gap-2.5">
-                <div className="flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0E1630]/85 border border-[#FBCF38]/55">
-                  <Coins className="w-4 h-4 text-[#FBCF38]" />
-                  <span className="font-bold text-sm text-[#FBCF38] tabular-nums">
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full bg-[#0E1630]/85 border border-[#FBCF38]/55">
+                  <Coins className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#FBCF38]" />
+                  <span className="font-bold text-xs sm:text-sm text-[#FBCF38] tabular-nums">
                     {progress.coins.toLocaleString()}
                   </span>
                 </div>
@@ -135,7 +135,7 @@ export function GameModals({
               </div>
             </div>
 
-            <div className="p-5 overflow-y-auto custom-scroll space-y-4">
+            <div className="p-3.5 sm:p-5 overflow-y-auto custom-scroll space-y-3.5 sm:space-y-4">
               {activeModal === 'settings' && (
                 <>
                   <div className="rounded-2xl bg-[#101730]/75 border border-white/10 p-4 flex items-center justify-between">
@@ -302,7 +302,7 @@ export function GameModals({
                           key={tab.id}
                           type="button"
                           onClick={() => setShopTab(tab.id as 'shop' | 'hardware' | 'wallet')}
-                          className={`py-2 rounded-xl text-[11px] font-extrabold transition cursor-pointer ${
+                          className={`py-2 px-1 rounded-xl text-[10px] sm:text-[11px] font-extrabold leading-tight transition cursor-pointer ${
                             effectiveTab === tab.id
                               ? 'bg-[#267CE0] text-white shadow'
                               : 'text-[#9BB4E8] hover:text-white'
@@ -321,23 +321,23 @@ export function GameModals({
                           Power-Ups
                         </div>
 
-                        <div className="flex items-center justify-between p-3 rounded-2xl bg-[#162144] border border-white/10">
-                          <div className="flex items-center gap-3">
-                            <div className="w-11 h-11 rounded-xl slate-btn-bevel flex items-center justify-center">
+                        <div className="flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-2xl bg-[#162144] border border-white/10">
+                          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl slate-btn-bevel flex items-center justify-center shrink-0">
                               <HammerIcon />
                             </div>
-                            <div>
-                              <div className="font-bold text-white text-sm">
-                                Hammer Smash (Owned: {progress.hammers})
+                            <div className="min-w-0">
+                              <div className="font-bold text-white text-xs sm:text-sm truncate">
+                                Hammer Smash ({progress.hammers})
                               </div>
-                              <div className="text-xs text-[#9BB4E8]">Clears a 3×3 block zone</div>
+                              <div className="text-[11px] sm:text-xs text-[#9BB4E8] truncate">Clears a 3×3 block zone</div>
                             </div>
                           </div>
                           <button
                             type="button"
                             disabled={progress.coins < 100}
                             onClick={() => onBuyConsumable('hammer')}
-                            className={`px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1 transition ${
+                            className={`shrink-0 px-3 sm:px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1 transition ${
                               progress.coins >= 100
                                 ? 'bg-[#FBCF38] text-[#1A1302] hover:brightness-110 cursor-pointer active:scale-95'
                                 : 'bg-slate-700 text-slate-400 cursor-not-allowed'
@@ -347,23 +347,23 @@ export function GameModals({
                           </button>
                         </div>
 
-                        <div className="flex items-center justify-between p-3 rounded-2xl bg-[#162144] border border-white/10">
-                          <div className="flex items-center gap-3">
-                            <div className="w-11 h-11 rounded-xl slate-btn-bevel flex items-center justify-center">
-                              <RefreshCw className="w-6 h-6 text-[#80F2FC]" />
+                        <div className="flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-2xl bg-[#162144] border border-white/10">
+                          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
+                            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl slate-btn-bevel flex items-center justify-center shrink-0">
+                              <RefreshCw className="w-5 h-5 sm:w-6 sm:h-6 text-[#80F2FC]" />
                             </div>
-                            <div>
-                              <div className="font-bold text-white text-sm">
-                                Queue Refresh ×2 (Owned: {progress.refreshes})
+                            <div className="min-w-0">
+                              <div className="font-bold text-white text-xs sm:text-sm truncate">
+                                Queue Refresh ×2 ({progress.refreshes})
                               </div>
-                              <div className="text-xs text-[#9BB4E8]">Swap upcoming 3 shapes</div>
+                              <div className="text-[11px] sm:text-xs text-[#9BB4E8] truncate">Swap upcoming 3 shapes</div>
                             </div>
                           </div>
                           <button
                             type="button"
                             disabled={progress.coins < 80}
                             onClick={() => onBuyConsumable('refresh_pack')}
-                            className={`px-3.5 py-2 rounded-xl font-bold text-sm flex items-center gap-1 transition ${
+                            className={`shrink-0 px-3 sm:px-3.5 py-2 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-1 transition ${
                               progress.coins >= 80
                                 ? 'bg-[#FBCF38] text-[#1A1302] hover:brightness-110 cursor-pointer active:scale-95'
                                 : 'bg-slate-700 text-slate-400 cursor-not-allowed'
@@ -531,12 +531,12 @@ export function GameModals({
                         {COIN_BUNDLES.map((pack) => (
                           <div
                             key={pack.id}
-                            className="flex items-center justify-between p-3 rounded-2xl bg-[#162144] border border-white/10"
+                            className="flex items-center justify-between gap-2 p-2.5 sm:p-3 rounded-2xl bg-[#162144] border border-white/10"
                           >
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <span className="font-bold text-sm text-white">{pack.name}</span>
-                                <span className="px-2 py-0.5 rounded-full bg-[#80F2FC]/15 text-[10px] font-extrabold text-[#80F2FC]">
+                            <div className="min-w-0">
+                              <div className="flex items-center flex-wrap gap-1.5">
+                                <span className="font-bold text-xs sm:text-sm text-white truncate">{pack.name}</span>
+                                <span className="px-2 py-0.5 rounded-full bg-[#80F2FC]/15 text-[9px] sm:text-[10px] font-extrabold text-[#80F2FC] shrink-0">
                                   {pack.badge}
                                 </span>
                               </div>
@@ -547,7 +547,7 @@ export function GameModals({
                             <button
                               type="button"
                               onClick={() => onTopupBundle(pack.id)}
-                              className="px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#72E844] to-[#1FA83D] border border-[#FCE278] text-white font-display font-bold text-xs cursor-pointer hover:brightness-105 active:scale-95"
+                              className="shrink-0 px-3 sm:px-3.5 py-2 rounded-xl bg-gradient-to-b from-[#72E844] to-[#1FA83D] border border-[#FCE278] text-white font-display font-bold text-[11px] sm:text-xs whitespace-nowrap cursor-pointer hover:brightness-105 active:scale-95"
                             >
                               ADD COINS
                             </button>

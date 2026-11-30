@@ -900,58 +900,33 @@ export function GameplayScreen({
       </div>
 
       {/* Responsive Centered Gameplay Column */}
-      <div className="relative z-10 w-[min(94vw,430px)] md:w-[min(90vw,440px,calc(100dvh-250px))] h-full flex flex-col items-center justify-center gap-1.5 sm:gap-2 py-2 sm:py-3">
-        {/* Top HUD */}
-        <header className="w-full flex items-center justify-between gap-2 px-0.5">
-          <div className="flex flex-col leading-none">
-            <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-white/95 text-outline-dark">
-              SCORE
-            </span>
-            <motion.span
-              key={score}
-              initial={{ scale: score > 0 ? 1.1 : 1 }}
-              animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 22 }}
-              className="font-display font-bold text-3xl sm:text-[36px] text-white text-outline-dark tabular-nums origin-left"
-            >
-              {score.toLocaleString()}
-            </motion.span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <div className="flex flex-col items-end leading-none">
-              <span className="text-[11px] sm:text-xs font-extrabold uppercase tracking-wider text-[#FBCF38] text-outline-dark">
-                HIGH SCORE
-              </span>
-              <span className="font-display font-bold text-xl sm:text-2xl text-[#FBCF38] text-outline-dark tabular-nums">
-                {displayHighScore.toLocaleString()}
-              </span>
+      <div className="relative z-10 w-full max-w-[460px] md:w-[min(92vw,450px)] h-full flex flex-col items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] sm:py-3">
+        {/* Mobile-only Top Account & Wallet Row */}
+        <div className="w-full flex md:hidden items-center justify-between gap-2 shrink-0">
+          <button
+            type="button"
+            onClick={onOpenProfile}
+            aria-label="Open Profile"
+            className="flex items-center gap-2 pr-2.5 pl-1 py-0.5 rounded-full bg-[#162040]/85 backdrop-blur-md border border-[#8AB4F8]/40 shadow cursor-pointer min-w-0 max-w-[54%]"
+          >
+            <AvatarBadge avatarId={user.avatarId} sizeClass="w-7 h-7 shrink-0" />
+            <div className="text-left leading-tight min-w-0">
+              <div className="text-[11px] font-extrabold text-white truncate">{user.name}</div>
+              <div className="text-[9px] font-bold text-[#80F2FC] truncate">@{user.username}</div>
             </div>
-            <img
-              src={ASSETS.iconCrown}
-              alt="Crown"
-              className="w-9 h-9 sm:w-10 sm:h-10 drop-shadow-[0_3px_10px_rgba(251,207,56,0.5)]"
-            />
-          </div>
+          </button>
 
-          {/* Mobile-only Profile + Coins + Pause */}
-          <div className="flex md:hidden items-center gap-1.5">
-            <button
-              type="button"
-              onClick={onOpenProfile}
-              aria-label="Open Profile"
-              className="cursor-pointer"
-            >
-              <AvatarBadge avatarId={user.avatarId} sizeClass="w-8 h-8" />
-            </button>
-
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={onOpenWallet}
-              className="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-[#162040]/85 border border-[#FBCF38]/45 text-[#FBCF38] font-bold text-[11px] cursor-pointer"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#162040]/85 border border-[#FBCF38]/45 text-[#FBCF38] font-bold text-xs cursor-pointer shadow"
             >
               <Coins className="w-3.5 h-3.5" />
-              <span>{progress.coins}</span>
+              <span className="tabular-nums text-white">{progress.coins.toLocaleString()}</span>
+              <span className="w-3.5 h-3.5 rounded-full bg-[#20BF49] flex items-center justify-center text-white">
+                <Plus className="w-2.5 h-2.5 stroke-[3]" />
+              </span>
             </button>
 
             <motion.button
@@ -962,15 +937,49 @@ export function GameplayScreen({
               }}
               whileTap={{ scale: 0.9 }}
               aria-label="Pause game"
-              className="w-10 h-10 rounded-xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer"
+              className="w-9 h-9 rounded-xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer"
             >
               <Pause className="w-4 h-4 fill-current" />
             </motion.button>
           </div>
+        </div>
+
+        {/* Top Score HUD */}
+        <header className="w-full flex items-center justify-between gap-2 px-0.5 shrink-0">
+          <div className="flex flex-col leading-none">
+            <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-white/95 text-outline-dark">
+              SCORE
+            </span>
+            <motion.span
+              key={score}
+              initial={{ scale: score > 0 ? 1.1 : 1 }}
+              animate={{ scale: 1 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 22 }}
+              className="font-display font-bold text-2xl min-[390px]:text-3xl sm:text-[36px] text-white text-outline-dark tabular-nums origin-left"
+            >
+              {score.toLocaleString()}
+            </motion.span>
+          </div>
+
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <div className="flex flex-col items-end leading-none">
+              <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-[#FBCF38] text-outline-dark">
+                HIGH SCORE
+              </span>
+              <span className="font-display font-bold text-lg min-[390px]:text-xl sm:text-2xl text-[#FBCF38] text-outline-dark tabular-nums">
+                {displayHighScore.toLocaleString()}
+              </span>
+            </div>
+            <img
+              src={ASSETS.iconCrown}
+              alt="Crown"
+              className="w-7 h-7 min-[390px]:w-8 min-[390px]:h-8 sm:w-10 sm:h-10 drop-shadow-[0_3px_10px_rgba(251,207,56,0.5)]"
+            />
+          </div>
         </header>
 
         {/* Level, Fall Speed & Combo Status Bar */}
-        <div className="w-full flex items-center justify-between gap-2 px-0.5">
+        <div className="w-full flex items-center justify-between gap-2 px-0.5 shrink-0">
           <div className="flex items-center gap-2 flex-1">
             <span className="px-2.5 py-0.5 rounded-full bg-[#18244A]/90 border border-[#80F2FC]/45 text-[11px] font-extrabold text-[#80F2FC] shadow-sm">
               LVL {progress.level}
@@ -1003,12 +1012,14 @@ export function GameplayScreen({
           </div>
         </div>
 
-        {/* Center 8x8 Board with Equipped Corner Nuts & Bolts */}
-        <motion.div
-          animate={boardShake ? { x: [-4, 4, -3, 3, 0], y: [2, -2, 1, 0] } : { x: 0, y: 0 }}
-          transition={{ duration: 0.25 }}
-          className={`relative w-full max-w-[calc(100dvh-262px)] aspect-square rounded-[22px] p-2 sm:p-2.5 ring-1 ring-inset ring-white/15 ${frameClass}`}
-        >
+        {/* Center 8x8 Board Slot (Auto-fits remaining height & width without clipping) */}
+        <div className="flex-1 min-h-0 w-full flex items-center justify-center [container-type:size]">
+          <motion.div
+            animate={boardShake ? { x: [-4, 4, -3, 3, 0], y: [2, -2, 1, 0] } : { x: 0, y: 0 }}
+            transition={{ duration: 0.25 }}
+            style={{ width: 'min(100cqw, 100cqh)', height: 'min(100cqw, 100cqh)' }}
+            className={`relative aspect-square rounded-[18px] sm:rounded-[22px] p-1.5 sm:p-2.5 ring-1 ring-inset ring-white/15 ${frameClass}`}
+          >
           {/* Equipped Nut & Bolt Hardware Corner Accents */}
           {[
             'top-1 left-1',
@@ -1256,12 +1267,14 @@ export function GameplayScreen({
               )}
             </AnimatePresence>
           </div>
-        </motion.div>
+          </motion.div>
+        </div>
 
         {/* Responsive Movement Control Bar (Left / Rotate / Soft Drop / Hard Drop / Right) */}
-        <div className="w-full grid grid-cols-5 gap-2">
+        <div className="w-full grid grid-cols-5 gap-1.5 sm:gap-2 shrink-0">
           <button
             type="button"
+            style={{ touchAction: 'none' }}
             onPointerDown={(e) => {
               e.preventDefault();
               startRepeatHorizontal(-1);
@@ -1270,7 +1283,7 @@ export function GameplayScreen({
             onPointerLeave={stopRepeatControl}
             onPointerCancel={stopRepeatControl}
             aria-label="Move Left"
-            className="h-11 rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-95 hover:brightness-110"
+            className="h-10 min-[390px]:h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-95 hover:brightness-110"
           >
             <ArrowLeft className="w-5 h-5 stroke-[2.6]" />
           </button>
@@ -1279,13 +1292,14 @@ export function GameplayScreen({
             type="button"
             onClick={rotateActive}
             aria-label="Rotate Piece"
-            className="h-11 rounded-2xl slate-btn-bevel flex items-center justify-center text-[#80F2FC] cursor-pointer active:scale-95 hover:brightness-110"
+            className="h-10 min-[390px]:h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-[#80F2FC] cursor-pointer active:scale-95 hover:brightness-110"
           >
             <RotateCw className="w-5 h-5 stroke-[2.5]" />
           </button>
 
           <button
             type="button"
+            style={{ touchAction: 'none' }}
             onPointerDown={(e) => {
               e.preventDefault();
               setSoftDrop(true);
@@ -1294,7 +1308,7 @@ export function GameplayScreen({
             onPointerLeave={() => setSoftDrop(false)}
             onPointerCancel={() => setSoftDrop(false)}
             aria-label="Soft Drop Faster"
-            className={`h-11 rounded-2xl slate-btn-bevel flex items-center justify-center cursor-pointer active:scale-95 ${
+            className={`h-10 min-[390px]:h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center cursor-pointer active:scale-95 ${
               softDropActive ? 'ring-2 ring-[#80F2FC] text-[#80F2FC]' : 'text-white hover:brightness-110'
             }`}
           >
@@ -1305,13 +1319,14 @@ export function GameplayScreen({
             type="button"
             onClick={hardDrop}
             aria-label="Drop Piece Down"
-            className="h-11 rounded-2xl bg-gradient-to-b from-[#72E844] to-[#1FA83D] border-2 border-[#FCE278]/85 shadow-[0_5px_14px_rgba(32,191,73,0.4)] flex items-center justify-center text-white cursor-pointer active:scale-95 hover:brightness-105"
+            className="h-10 min-[390px]:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-b from-[#72E844] to-[#1FA83D] border-2 border-[#FCE278]/85 shadow-[0_5px_14px_rgba(32,191,73,0.4)] flex items-center justify-center text-white cursor-pointer active:scale-95 hover:brightness-105"
           >
             <ChevronsDown className="w-5 h-5 stroke-[2.8]" />
           </button>
 
           <button
             type="button"
+            style={{ touchAction: 'none' }}
             onPointerDown={(e) => {
               e.preventDefault();
               startRepeatHorizontal(1);
@@ -1320,26 +1335,26 @@ export function GameplayScreen({
             onPointerLeave={stopRepeatControl}
             onPointerCancel={stopRepeatControl}
             aria-label="Move Right"
-            className="h-11 rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-95 hover:brightness-110"
+            className="h-10 min-[390px]:h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-95 hover:brightness-110"
           >
             <ArrowRight className="w-5 h-5 stroke-[2.6]" />
           </button>
         </div>
 
         {/* Upcoming Queue Dock (Next 3 Shapes) + Boosters */}
-        <div className="w-full flex items-center justify-center gap-2 sm:gap-2.5">
-          <div className="flex-1 w-full h-[76px] sm:h-[82px] rounded-[20px] tray-dock-bevel px-2 sm:px-3 grid grid-cols-3 items-center justify-items-center gap-1.5">
+        <div className="w-full flex items-center justify-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex-1 w-full h-[64px] min-[390px]:h-[72px] sm:h-[82px] rounded-[18px] sm:rounded-[20px] tray-dock-bevel px-1.5 sm:px-3 grid grid-cols-3 items-center justify-items-center gap-1 sm:gap-1.5">
             {queue.map((piece, idx) => (
               <div
                 key={piece ? piece.uid : `q_${idx}`}
-                className={`relative w-full h-[60px] sm:h-[66px] rounded-xl border flex items-center justify-center ${
+                className={`relative w-full h-[50px] min-[390px]:h-[56px] sm:h-[66px] rounded-xl border flex items-center justify-center ${
                   idx === 0
                     ? 'bg-[#80F2FC]/12 border-[#80F2FC]/45'
                     : 'bg-[#1B2649]/50 border-white/[0.06]'
                 }`}
               >
                 {idx === 0 && (
-                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-2 py-[1px] rounded-full bg-[#198CE8] border border-[#80F2FC]/70 text-[9px] font-black tracking-wider text-white">
+                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-1.5 sm:px-2 py-[1px] rounded-full bg-[#198CE8] border border-[#80F2FC]/70 text-[8px] sm:text-[9px] font-black tracking-wider text-white">
                     NEXT
                   </span>
                 )}
@@ -1354,7 +1369,7 @@ export function GameplayScreen({
                     {piece.cells.map(([r, c], cIdx) => {
                       const maxDim = Math.max(piece.rows, piece.cols);
                       const miniSize =
-                        maxDim >= 5 ? 10 : maxDim === 4 ? 12 : maxDim === 3 ? 15 : maxDim === 2 ? 19 : 22;
+                        maxDim >= 5 ? 8 : maxDim === 4 ? 10 : maxDim === 3 ? 13 : maxDim === 2 ? 17 : 20;
                       return (
                         <img
                           key={cIdx}
@@ -1377,24 +1392,24 @@ export function GameplayScreen({
             ))}
           </div>
 
-          <div className="flex flex-col md:fixed md:bottom-5 md:right-6 md:flex-row items-center gap-2 z-30">
+          <div className="flex flex-row md:fixed md:bottom-5 md:right-6 items-center gap-1.5 sm:gap-2 z-30 shrink-0">
             <motion.button
               type="button"
               whileHover={{ scale: 1.07, y: -2 }}
               whileTap={{ scale: 0.9 }}
               onClick={handleHammerToggle}
               aria-label="Hammer Smash Booster"
-              className={`relative w-11 h-11 sm:w-12 sm:h-12 rounded-2xl slate-btn-bevel flex items-center justify-center cursor-pointer ${
+              className={`relative w-10 h-10 min-[390px]:w-11 min-[390px]:h-11 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center cursor-pointer ${
                 hammerMode ? 'ring-2 ring-[#FBCF38] brightness-125' : 'hover:brightness-110'
               }`}
             >
               <HammerIcon />
               <span
-                className={`absolute -bottom-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full border-2 border-[#121936] flex items-center justify-center text-[10px] font-black text-white shadow ${
+                className={`absolute -bottom-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full border-2 border-[#121936] flex items-center justify-center text-[9px] font-black text-white shadow ${
                   progress.hammers > 0 ? 'bg-[#1D9AEF]' : 'bg-[#20BF49]'
                 }`}
               >
-                {progress.hammers > 0 ? progress.hammers : <Plus className="w-3 h-3 stroke-[3]" />}
+                {progress.hammers > 0 ? progress.hammers : <Plus className="w-2.5 h-2.5 stroke-[3]" />}
               </span>
             </motion.button>
 
@@ -1404,10 +1419,10 @@ export function GameplayScreen({
               whileTap={{ scale: 0.9 }}
               onClick={handleRefreshQueue}
               aria-label="Swap Upcoming Queue"
-              className="relative w-11 h-11 sm:w-12 sm:h-12 rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer hover:brightness-110"
+              className="relative w-10 h-10 min-[390px]:w-11 min-[390px]:h-11 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer hover:brightness-110"
             >
-              <RefreshCw className="w-5 h-5 text-[#EAF2FF] stroke-[2.5]" />
-              <span className="absolute -bottom-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-[#1D9AEF] border-2 border-[#121936] flex items-center justify-center text-[9px] font-black text-white shadow">
+              <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5 text-[#EAF2FF] stroke-[2.5]" />
+              <span className="absolute -bottom-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#1D9AEF] border-2 border-[#121936] flex items-center justify-center text-[9px] font-black text-white shadow">
                 {freeRefreshLeft > 0
                   ? 'FREE'
                   : progress.refreshes > 0
@@ -1432,7 +1447,7 @@ export function GameplayScreen({
               initial={{ scale: 0.85, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="w-full max-w-[340px] rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#25335E] to-[#131B38] p-6 text-center space-y-4 shadow-2xl"
+              className="w-full max-w-[340px] max-h-[90dvh] overflow-y-auto custom-scroll rounded-[24px] sm:rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#25335E] to-[#131B38] p-5 sm:p-6 text-center space-y-3.5 sm:space-y-4 shadow-2xl"
             >
               <h2 className="font-display font-bold text-3xl text-white text-outline-dark">
                 PAUSED
@@ -1504,7 +1519,7 @@ export function GameplayScreen({
               initial={{ scale: 0.82, y: 20, opacity: 0 }}
               animate={{ scale: 1, y: 0, opacity: 1 }}
               exit={{ scale: 0.9, opacity: 0 }}
-              className="w-full max-w-[360px] rounded-[28px] border-2 border-[#FBCF38]/65 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#2A396B] to-[#131B38] p-6 text-center space-y-4 shadow-2xl"
+              className="w-full max-w-[360px] max-h-[90dvh] overflow-y-auto custom-scroll rounded-[24px] sm:rounded-[28px] border-2 border-[#FBCF38]/65 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#2A396B] to-[#131B38] p-5 sm:p-6 text-center space-y-3.5 sm:space-y-4 shadow-2xl"
             >
               <div>
                 {isNewHighScore && (

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/server.mjs",
-    "test": "node tests/api.test.mjs"
+    "test": "node tests/api.test.mjs && node tests/vercel-api.test.mjs"
   }
 }
 

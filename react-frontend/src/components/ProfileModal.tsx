@@ -94,7 +94,7 @@ export function ProfileModal({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040714]/75 backdrop-blur-md"
+          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#040714]/75 backdrop-blur-md"
           onClick={onClose}
         >
           <motion.div
@@ -103,11 +103,11 @@ export function ProfileModal({
             exit={{ scale: 0.92, y: 14, opacity: 0 }}
             transition={{ type: 'spring', stiffness: 270, damping: 23 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[430px] max-h-[88dvh] flex flex-col rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#263563] to-[#131B38] shadow-[0_26px_64px_rgba(0,0,0,0.8)] overflow-hidden"
+            className="relative w-full max-w-[430px] max-h-[90dvh] flex flex-col rounded-[22px] sm:rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#263563] to-[#131B38] shadow-[0_26px_64px_rgba(0,0,0,0.8)] overflow-hidden"
           >
             {/* Header */}
-            <div className="flex items-center justify-between px-5 py-4 border-b border-white/10 bg-[#1B274C]/70">
-              <h2 className="font-display font-bold text-2xl text-white text-outline-dark">
+            <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/10 bg-[#1B274C]/70">
+              <h2 className="font-display font-bold text-xl sm:text-2xl text-white text-outline-dark">
                 Player Profile
               </h2>
               <div className="flex items-center gap-2">
@@ -133,9 +133,9 @@ export function ProfileModal({
               </div>
             </div>
 
-            <div className="p-5 overflow-y-auto custom-scroll space-y-4">
+            <div className="p-3.5 sm:p-5 overflow-y-auto custom-scroll space-y-3.5 sm:space-y-4">
               {/* Identity Card */}
-              <div className="rounded-2xl bg-[#111936]/85 border border-white/10 p-4">
+              <div className="rounded-2xl bg-[#111936]/85 border border-white/10 p-3.5 sm:p-4">
                 {!editing ? (
                   <div className="flex items-center justify-between gap-3">
                     <div className="flex items-center gap-3 min-w-0">
@@ -182,14 +182,14 @@ export function ProfileModal({
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder="Display name"
-                      className="w-full px-3 py-2 rounded-xl bg-[#0D1530] border border-[#6C8CE0]/40 text-sm text-white"
+                      className="w-full px-3 py-2 rounded-xl bg-[#0D1530] border border-[#6C8CE0]/40 text-base sm:text-sm text-white"
                     />
                     <input
                       type="text"
                       value={username}
                       onChange={(e) => setUsername(e.target.value)}
                       placeholder="username"
-                      className="w-full px-3 py-2 rounded-xl bg-[#0D1530] border border-[#6C8CE0]/40 text-sm text-white"
+                      className="w-full px-3 py-2 rounded-xl bg-[#0D1530] border border-[#6C8CE0]/40 text-base sm:text-sm text-white"
                     />
                     {error && (
                       <div className="text-xs font-bold text-rose-300">{error}</div>
@@ -241,14 +241,14 @@ export function ProfileModal({
                 <div className="flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-[#90A8E0]">
                   <Wrench className="w-3.5 h-3.5 text-[#80F2FC]" /> Equipped Hardware & Theme
                 </div>
-                <div className="grid grid-cols-3 gap-2 text-center text-[11px] font-bold">
-                  <div className="px-2 py-1.5 rounded-xl bg-[#0D1530] border border-white/10 text-white capitalize">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2 text-center text-[11px] font-bold">
+                  <div className="px-2 py-1.5 rounded-xl bg-[#0D1530] border border-white/10 text-white capitalize truncate">
                     Theme: {progress.boardTheme}
                   </div>
-                  <div className="px-2 py-1.5 rounded-xl bg-[#0D1530] border border-white/10 text-[#FBCF38] capitalize">
+                  <div className="px-2 py-1.5 rounded-xl bg-[#0D1530] border border-white/10 text-[#FBCF38] capitalize truncate">
                     Nut: {progress.equippedNut.replace('_', ' ')}
                   </div>
-                  <div className="px-2 py-1.5 rounded-xl bg-[#0D1530] border border-white/10 text-[#80F2FC] capitalize">
+                  <div className="px-2 py-1.5 rounded-xl bg-[#0D1530] border border-white/10 text-[#80F2FC] capitalize truncate">
                     Bolt: {progress.equippedBolt.replace('_', ' ')}
                   </div>
                 </div>
@@ -260,7 +260,7 @@ export function ProfileModal({
                   <Trophy className="w-3.5 h-3.5 text-[#FBCF38]" /> Achievements ({unlockedSet.size}/
                   {Object.keys(ACHIEVEMENT_META).length})
                 </div>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="grid grid-cols-1 min-[360px]:grid-cols-2 gap-2">
                   {Object.entries(ACHIEVEMENT_META).map(([id, meta]) => {
                     const unlocked = unlockedSet.has(id);
                     return (
