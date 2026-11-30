@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion';
+import type { CSSProperties } from 'react';
 import { BLOCK_META, type BlockColor } from '../theme/palette';
 
 interface ClusterSpec {
@@ -110,38 +110,20 @@ export function FloatingBackgroundBlocks() {
         const maxR = Math.max(...cluster.cells.map(([r]) => r)) + 1;
         const maxC = Math.max(...cluster.cells.map(([, c]) => c)) + 1;
 
+        const style = {
+          '--base-rot': `${cluster.baseRotate}deg`,
+          '--float-y': `${cluster.floatY}px`,
+          '--dur': `${cluster.duration}s`,
+          '--delay': `${cluster.delay}s`,
+          gridTemplateColumns: `repeat(${maxC}, auto)`,
+          gridTemplateRows: `repeat(${maxR}, auto)`,
+        } as CSSProperties;
+
         return (
-          <motion.div
+          <div
             key={cluster.id}
-            initial={{ opacity: 0, scale: 0.8, rotate: cluster.baseRotate }}
-            animate={{
-              opacity: 0.95,
-              scale: 1,
-              y: [0, cluster.floatY, 0],
-              rotate: [cluster.baseRotate, cluster.baseRotate + 2.5, cluster.baseRotate],
-            }}
-            transition={{
-              opacity: { duration: 0.55, delay: cluster.delay * 0.35 },
-              scale: { duration: 0.6, delay: cluster.delay * 0.35 },
-              y: {
-                duration: cluster.duration,
-                repeat: Infinity,
-                ease: 'easeInOut',
-                delay: cluster.delay,
-              },
-              rotate: {
-                duration: cluster.duration * 1.25,
-                repeat: Infinity,
-                ease: 'easeInOut',
-                delay: cluster.delay,
-              },
-            }}
-            style={{
-              filter: `drop-shadow(0 0 14px ${meta.glow})`,
-              gridTemplateColumns: `repeat(${maxC}, auto)`,
-              gridTemplateRows: `repeat(${maxR}, auto)`,
-            }}
-            className={`absolute grid gap-0.5 ${cluster.className}`}
+            style={style}
+            className={`absolute grid gap-0.5 opacity-85 animate-float-cluster ${cluster.className}`}
           >
             {cluster.cells.map(([r, c], idx) => (
               <img
@@ -149,11 +131,13 @@ export function FloatingBackgroundBlocks() {
                 src={meta.sprite}
                 alt=""
                 aria-hidden="true"
+                draggable={false}
+                decoding="async"
                 style={{ gridRowStart: r + 1, gridColumnStart: c + 1 }}
                 className={`${cluster.cellSizeClass} object-contain`}
               />
             ))}
-          </motion.div>
+          </div>
         );
       })}
     </div>

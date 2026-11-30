@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
-import { BLOCK_META } from '../theme/palette';
 import type { ParticleBurstRequest } from '../game/types';
+import { BLOCK_META } from '../theme/palette';
 
 interface Particle {
   x: number;
@@ -20,17 +20,21 @@ interface ParticleCanvasProps {
   burst: ParticleBurstRequest | null;
 }
 
+const MAX_ACTIVE_PARTICLES = 140;
+
 export function ParticleCanvas({ burst }: ParticleCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const rafRef = useRef<number | null>(null);
+  const sizeRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
 
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      sizeRef.current = { width: rect.width, height: rect.height };
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
       const ctx = canvas.getContext('2d');
@@ -46,26 +50,28 @@ export function ParticleCanvas({ burst }: ParticleCanvasProps) {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
+    sizeRef.current = { width: rect.width, height: rect.height };
     const cellW = rect.width / 8;
     const cellH = rect.height / 8;
 
+    const perCell = burst.cells.length > 10 ? 7 : 10;
     for (const cell of burst.cells) {
+      if (particlesRef.current.length >= MAX_ACTIVE_PARTICLES) break;
       const cx = (cell.col + 0.5) * cellW;
       const cy = (cell.row + 0.5) * cellH;
       const palette = BLOCK_META[cell.color].particleColors;
-      const count = 16;
 
-      for (let i = 0; i < count; i++) {
-        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.5;
-        const speed = 1.4 + Math.random() * 4.8;
+      for (let i = 0; i < perCell; i++) {
+        const angle = (Math.PI * 2 * i) / perCell + (Math.random() - 0.5) * 0.45;
+        const speed = 1.6 + Math.random() * 4.4;
         particlesRef.current.push({
-          x: cx + (Math.random() - 0.5) * cellW * 0.45,
-          y: cy + (Math.random() - 0.5) * cellH * 0.45,
+          x: cx + (Math.random() - 0.5) * cellW * 0.4,
+          y: cy + (Math.random() - 0.5) * cellH * 0.4,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed - 0.6,
-          size: 2.5 + Math.random() * 4.5,
+          size: 2.5 + Math.random() * 4,
           alpha: 1,
-          decay: 0.018 + Math.random() * 0.018,
+          decay: 0.022 + Math.random() * 0.018,
           color: i % 4 === 0 ? '#FFFFFF' : palette[i % palette.length],
           isStar: i % 3 === 0,
           rotation: Math.random() * Math.PI,
@@ -74,68 +80,69 @@ export function ParticleCanvas({ burst }: ParticleCanvasProps) {
       }
     }
 
-    const startLoop = () => {
-      if (rafRef.current !== null) return;
-      const tick = () => {
-        const c = canvasRef.current;
-        if (!c) return;
-        const ctx = c.getContext('2d');
-        if (!ctx) return;
-        const box = c.getBoundingClientRect();
-        ctx.clearRect(0, 0, box.width, box.height);
+    if (rafRef.current !== null) return;
 
-        const alive: Particle[] = [];
-        for (const p of particlesRef.current) {
-          p.x += p.vx;
-          p.y += p.vy;
-          p.vy += 0.07; // subtle gravity
-          p.vx *= 0.985;
-          p.alpha -= p.decay;
-          p.rotation += p.vRot;
-          if (p.alpha <= 0.02) continue;
-          alive.push(p);
+    const tick = () => {
+      const c = canvasRef.current;
+      if (!c) return;
+      const ctx = c.getContext('2d');
+      if (!ctx) return;
+      const { width, height } = sizeRef.current;
+      ctx.clearRect(0, 0, width, height);
 
-          ctx.save();
-          ctx.globalAlpha = Math.max(0, p.alpha);
-          ctx.translate(p.x, p.y);
+      const alive: Particle[] = [];
+      for (const p of particlesRef.current) {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.08;
+        p.vx *= 0.985;
+        p.alpha -= p.decay;
+        p.rotation += p.vRot;
+        if (p.alpha <= 0.03) continue;
+        alive.push(p);
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.fillStyle = p.color;
+
+        // Soft outer halo without expensive CPU shadowBlur rasterization
+        ctx.globalAlpha = Math.max(0, p.alpha * 0.3);
+        ctx.beginPath();
+        ctx.arc(0, 0, p.size * 1.45, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.globalAlpha = Math.max(0, p.alpha);
+        if (p.isStar) {
           ctx.rotate(p.rotation);
-          ctx.fillStyle = p.color;
-          ctx.shadowColor = p.color;
-          ctx.shadowBlur = 10;
-
-          if (p.isStar) {
-            const r = p.size * 1.4;
-            ctx.beginPath();
-            ctx.moveTo(0, -r);
-            ctx.lineTo(r * 0.28, -r * 0.28);
-            ctx.lineTo(r, 0);
-            ctx.lineTo(r * 0.28, r * 0.28);
-            ctx.lineTo(0, r);
-            ctx.lineTo(-r * 0.28, r * 0.28);
-            ctx.lineTo(-r, 0);
-            ctx.lineTo(-r * 0.28, -r * 0.28);
-            ctx.closePath();
-            ctx.fill();
-          } else {
-            ctx.beginPath();
-            ctx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-        }
-
-        particlesRef.current = alive;
-        if (alive.length > 0) {
-          rafRef.current = requestAnimationFrame(tick);
+          const r = p.size * 1.35;
+          ctx.beginPath();
+          ctx.moveTo(0, -r);
+          ctx.lineTo(r * 0.28, -r * 0.28);
+          ctx.lineTo(r, 0);
+          ctx.lineTo(r * 0.28, r * 0.28);
+          ctx.lineTo(0, r);
+          ctx.lineTo(-r * 0.28, r * 0.28);
+          ctx.lineTo(-r, 0);
+          ctx.lineTo(-r * 0.28, -r * 0.28);
+          ctx.closePath();
+          ctx.fill();
         } else {
-          ctx.clearRect(0, 0, box.width, box.height);
-          rafRef.current = null;
+          ctx.beginPath();
+          ctx.arc(0, 0, p.size * 0.65, 0, Math.PI * 2);
+          ctx.fill();
         }
-      };
-      rafRef.current = requestAnimationFrame(tick);
-    };
+        ctx.restore();
+      }
 
-    startLoop();
+      particlesRef.current = alive;
+      if (alive.length > 0) {
+        rafRef.current = requestAnimationFrame(tick);
+      } else {
+        ctx.clearRect(0, 0, width, height);
+        rafRef.current = null;
+      }
+    };
+    rafRef.current = requestAnimationFrame(tick);
   }, [burst]);
 
   useEffect(() => {
@@ -151,4 +158,3 @@ export function ParticleCanvas({ burst }: ParticleCanvasProps) {
     />
   );
 }
-

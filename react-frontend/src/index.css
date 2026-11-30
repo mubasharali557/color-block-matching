@@ -103,21 +103,21 @@
   0%,
   100% {
     box-shadow:
-      0 12px 34px rgba(32, 191, 73, 0.45),
-      0 0 38px rgba(132, 240, 68, 0.26),
+      0 12px 30px rgba(32, 191, 73, 0.42),
+      0 0 32px rgba(132, 240, 68, 0.24),
       0 7px 0 #166824;
   }
   50% {
     box-shadow:
-      0 16px 42px rgba(32, 191, 73, 0.62),
-      0 0 54px rgba(132, 240, 68, 0.42),
+      0 15px 38px rgba(32, 191, 73, 0.58),
+      0 0 46px rgba(132, 240, 68, 0.36),
       0 7px 0 #166824;
   }
 }
 
 .play-cta-glow {
   animation: playBreathGlow 3.2s ease-in-out infinite;
-  transition: box-shadow 180ms ease, filter 180ms ease;
+  transition: transform 160ms cubic-bezier(0.22, 1.24, 0.36, 1), filter 160ms ease;
 }
 
 .play-cta-glow:hover {
@@ -128,20 +128,18 @@
   animation: none;
   box-shadow:
     0 6px 18px rgba(32, 191, 73, 0.42),
-    0 0 28px rgba(132, 240, 68, 0.28),
     0 2px 0 #166824;
 }
 
 .dock-glass-surface {
   background: linear-gradient(
     180deg,
-    rgba(50, 72, 130, 0.62) 0%,
-    rgba(22, 33, 68, 0.88) 100%
+    rgba(50, 72, 130, 0.72) 0%,
+    rgba(22, 33, 68, 0.94) 100%
   );
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.25),
-    inset 0 0 24px rgba(128, 242, 252, 0.08),
-    0 -12px 36px rgba(3, 6, 18, 0.65);
+    0 -10px 30px rgba(3, 6, 18, 0.6);
 }
 
 .slate-btn-bevel {
@@ -150,8 +148,8 @@
   box-shadow:
     inset 0 2px 2px rgba(255, 255, 255, 0.3),
     inset 0 -3px 4px rgba(9, 15, 36, 0.55),
-    0 6px 16px rgba(4, 8, 22, 0.55);
-  transition: filter 150ms ease, box-shadow 150ms ease;
+    0 5px 12px rgba(4, 8, 22, 0.5);
+  transition: transform 120ms ease, filter 120ms ease;
 }
 
 .board-frame-sapphire {
@@ -159,7 +157,7 @@
   border: 2.5px solid rgba(154, 184, 236, 0.58);
   box-shadow:
     inset 0 2px 3px rgba(255, 255, 255, 0.24),
-    0 20px 50px rgba(2, 5, 16, 0.74);
+    0 18px 42px rgba(2, 5, 16, 0.72);
 }
 
 .board-frame-cosmic {
@@ -167,7 +165,7 @@
   border: 2.5px solid rgba(216, 150, 248, 0.6);
   box-shadow:
     inset 0 2px 3px rgba(255, 255, 255, 0.25),
-    0 20px 52px rgba(110, 40, 185, 0.45);
+    0 18px 44px rgba(110, 40, 185, 0.42);
 }
 
 .board-frame-emerald {
@@ -175,7 +173,7 @@
   border: 2.5px solid rgba(102, 238, 178, 0.58);
   box-shadow:
     inset 0 2px 3px rgba(255, 255, 255, 0.22),
-    0 20px 52px rgba(20, 148, 92, 0.4);
+    0 18px 44px rgba(20, 148, 92, 0.38);
 }
 
 .board-frame-solar {
@@ -183,7 +181,7 @@
   border: 2.5px solid rgba(251, 207, 56, 0.65);
   box-shadow:
     inset 0 2px 3px rgba(255, 240, 180, 0.25),
-    0 20px 52px rgba(235, 152, 22, 0.35);
+    0 18px 44px rgba(235, 152, 22, 0.34);
 }
 
 .tray-dock-bevel {
@@ -192,23 +190,23 @@
   box-shadow:
     inset 0 2px 3px rgba(255, 255, 255, 0.32),
     inset 0 -4px 8px rgba(11, 16, 36, 0.45),
-    0 16px 36px rgba(3, 6, 18, 0.65);
+    0 12px 28px rgba(3, 6, 18, 0.6);
 }
 
 @keyframes pulseAura {
   0%,
   100% {
-    opacity: 0.68;
+    opacity: 0.65;
     transform: scale(1);
   }
   50% {
-    opacity: 0.96;
+    opacity: 0.92;
     transform: scale(1.04);
   }
 }
 
 .animate-pulse-aura {
-  animation: pulseAura 3s ease-in-out infinite;
+  animation: pulseAura 3.2s ease-in-out infinite;
 }
 
 @keyframes shimmerSweep {
@@ -229,11 +227,160 @@
   background: linear-gradient(
     90deg,
     transparent,
-    rgba(255, 255, 255, 0.26),
+    rgba(255, 255, 255, 0.24),
     transparent
   );
   animation: shimmerSweep 4.8s ease-in-out infinite;
   pointer-events: none;
+}
+
+@keyframes modalFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes modalPopIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.93);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes cardEnter {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes floatCluster {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) rotate(var(--base-rot, 0deg));
+  }
+  50% {
+    transform: translate3d(0, var(--float-y, -8px), 0) rotate(calc(var(--base-rot, 0deg) + 2.5deg));
+  }
+}
+
+@keyframes twinkleSparkle {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: scale(0.84);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+}
+
+@keyframes cascadeDrop {
+  from {
+    transform: translate3d(0, var(--drop-y, -100%), 0);
+  }
+  to {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes landPop {
+  0% {
+    transform: translate3d(0, -3px, 0) scale(1.08);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes boardShakeAnim {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-4px, 2px, 0);
+  }
+  50% {
+    transform: translate3d(4px, -2px, 0);
+  }
+  80% {
+    transform: translate3d(-3px, 1px, 0);
+  }
+}
+
+@keyframes floatCalloutAnim {
+  0% {
+    opacity: 0;
+    transform: translate3d(-50%, 10px, 0) scale(0.8);
+  }
+  25% {
+    opacity: 1;
+    transform: translate3d(-50%, -14px, 0) scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-50%, -46px, 0) scale(0.92);
+  }
+}
+
+.animate-modal-fade {
+  animation: modalFadeIn 160ms ease-out both;
+}
+
+.animate-modal-pop {
+  animation: modalPopIn 220ms cubic-bezier(0.22, 1.24, 0.36, 1) both;
+}
+
+.animate-card-enter {
+  animation: cardEnter 240ms cubic-bezier(0.22, 1.2, 0.36, 1) both;
+}
+
+.animate-float-cluster {
+  animation: floatCluster var(--dur, 5s) ease-in-out var(--delay, 0s) infinite;
+  will-change: transform;
+}
+
+.animate-twinkle {
+  animation: twinkleSparkle var(--dur, 2.8s) ease-in-out var(--delay, 0s) infinite;
+}
+
+.animate-cascade-drop {
+  animation: cascadeDrop var(--drop-dur, 180ms) cubic-bezier(0.45, 0, 0.95, 1) both;
+}
+
+.animate-land-pop {
+  animation: landPop 150ms cubic-bezier(0.22, 1.28, 0.36, 1) both;
+}
+
+.animate-board-shake {
+  animation: boardShakeAnim 240ms ease-out;
+}
+
+.animate-float-callout {
+  animation: floatCalloutAnim 750ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-float-cluster,
+  .animate-twinkle,
+  .animate-pulse-aura,
+  .play-cta-glow,
+  .shine-sweep::after {
+    animation: none !important;
+  }
 }
 
 .custom-scroll::-webkit-scrollbar {

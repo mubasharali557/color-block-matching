@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { Eye, EyeOff, Lock, Mail, Sparkles, User } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { apiClient, type AuthSessionResponse } from '../api/client';
@@ -106,12 +105,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           <HeroLogo />
         </div>
 
-        <motion.div
-          initial={{ y: 22, opacity: 0, scale: 0.95 }}
-          animate={{ y: 0, opacity: 1, scale: 1 }}
-          transition={{ type: 'spring', stiffness: 220, damping: 22 }}
-          className="w-full rounded-[22px] sm:rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/20 bg-gradient-to-b from-[#233260]/95 to-[#121A36]/95 backdrop-blur-xl p-4 sm:p-6 shadow-[0_24px_60px_rgba(2,5,18,0.82)]"
-        >
+        <div className="w-full rounded-[22px] sm:rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/20 bg-gradient-to-b from-[#233260]/95 to-[#121A36]/95 sm:backdrop-blur-xl p-4 sm:p-6 shadow-[0_20px_50px_rgba(2,5,18,0.82)] animate-card-enter">
           {/* Mode Tabs */}
           <div className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-[#0D142C]/90 border border-white/10 mb-3.5 sm:mb-5">
             <button
@@ -139,63 +133,60 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-2.5 sm:space-y-3.5" noValidate>
-            <AnimatePresence mode="wait">
-              {mode === 'register' && (
-                <motion.div
-                  key="register-fields"
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  className="space-y-2.5 sm:space-y-3 overflow-hidden"
-                >
-                  <div>
-                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#9DC1FF] mb-1">
-                      Player Name
-                    </label>
-                    <div className="relative">
-                      <User className="w-4 h-4 text-[#80F2FC] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="text"
-                        value={name}
-                        onChange={(e) => setName(e.target.value)}
-                        placeholder="Enter your display name"
-                        autoComplete="name"
-                        className="w-full pl-10 pr-3.5 py-2 sm:py-2.5 rounded-xl bg-[#0D1530] border border-[#6C8CE0]/35 text-base sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#80F2FC]"
-                      />
-                    </div>
+            {mode === 'register' && (
+              <div className="space-y-2.5 sm:space-y-3 animate-modal-fade">
+                <div>
+                  <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#9DC1FF] mb-1">
+                    Player Name
+                  </label>
+                  <div className="relative">
+                    <User className="w-4 h-4 text-[#80F2FC] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="Enter your display name"
+                      autoComplete="name"
+                      className="w-full pl-10 pr-3.5 py-2 sm:py-2.5 rounded-xl bg-[#0D1530] border border-[#6C8CE0]/35 text-base sm:text-sm text-white placeholder:text-slate-400 focus:outline-none focus:border-[#80F2FC]"
+                    />
                   </div>
+                </div>
 
-                  <div>
-                    <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#9DC1FF] mb-1.5">
-                      Choose Block Avatar
-                    </label>
-                    <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
-                      {AVATAR_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.id}
-                          type="button"
-                          onClick={() => {
-                            soundEngine.playClick();
-                            setAvatarId(opt.id);
-                          }}
-                          aria-label={`Select ${opt.label} avatar`}
-                          className={`aspect-square rounded-xl p-1 sm:p-1.5 bg-[#0D1530] border-2 transition cursor-pointer ${
-                            avatarId === opt.id
-                              ? 'scale-105 shadow-[0_0_12px_rgba(128,242,252,0.55)]'
-                              : 'border-white/10 opacity-70 hover:opacity-100'
-                          }`}
-                          style={{
-                            borderColor: avatarId === opt.id ? opt.ring : undefined,
-                          }}
-                        >
-                          <img src={opt.sprite} alt={opt.label} className="w-full h-full object-contain" />
-                        </button>
-                      ))}
-                    </div>
+                <div>
+                  <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#9DC1FF] mb-1.5">
+                    Choose Block Avatar
+                  </label>
+                  <div className="grid grid-cols-6 gap-1.5 sm:gap-2">
+                    {AVATAR_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => {
+                          soundEngine.playClick();
+                          setAvatarId(opt.id);
+                        }}
+                        aria-label={`Select ${opt.label} avatar`}
+                        className={`aspect-square rounded-xl p-1 sm:p-1.5 bg-[#0D1530] border-2 transition cursor-pointer ${
+                          avatarId === opt.id
+                            ? 'scale-105 shadow-[0_0_12px_rgba(128,242,252,0.55)]'
+                            : 'border-white/10 opacity-70 hover:opacity-100'
+                        }`}
+                        style={{
+                          borderColor: avatarId === opt.id ? opt.ring : undefined,
+                        }}
+                      >
+                        <img
+                          src={opt.sprite}
+                          alt={opt.label}
+                          decoding="async"
+                          className="w-full h-full object-contain"
+                        />
+                      </button>
+                    ))}
                   </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+                </div>
+              </div>
+            )}
 
             <div>
               <label className="block text-[11px] font-extrabold uppercase tracking-wider text-[#9DC1FF] mb-1">
@@ -259,19 +250,15 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
             )}
 
             {error && (
-              <motion.div
-                initial={{ opacity: 0, y: -4 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="px-3.5 py-2.5 rounded-xl bg-rose-500/20 border border-rose-400/50 text-xs font-bold text-rose-200"
-              >
+              <div className="px-3.5 py-2.5 rounded-xl bg-rose-500/20 border border-rose-400/50 text-xs font-bold text-rose-200 animate-modal-fade">
                 {error}
-              </motion.div>
+              </div>
             )}
 
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-3 sm:py-3.5 px-3 rounded-2xl bg-gradient-to-b from-[#78EB48] to-[#1DA93B] border-2 border-[#FCE278] shadow-[0_8px_22px_rgba(32,191,73,0.42)] font-display font-bold text-[15px] sm:text-lg tracking-wide text-white flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer hover:brightness-105 active:scale-95 disabled:opacity-60"
+              className="w-full py-3 sm:py-3.5 px-3 rounded-2xl bg-gradient-to-b from-[#78EB48] to-[#1DA93B] border-2 border-[#FCE278] shadow-[0_8px_22px_rgba(32,191,73,0.42)] font-display font-bold text-[15px] sm:text-lg tracking-wide text-white flex items-center justify-center gap-2 whitespace-nowrap cursor-pointer transition-transform duration-150 hover:brightness-105 active:scale-95 disabled:opacity-60"
             >
               <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
               <span>
@@ -283,7 +270,7 @@ export function AuthScreen({ onAuthenticated }: AuthScreenProps) {
               </span>
             </button>
           </form>
-        </motion.div>
+        </div>
       </div>
     </div>
   );

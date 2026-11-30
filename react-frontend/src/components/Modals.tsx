@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Coins, LogOut, RefreshCw, Sparkles, Volume2, VolumeX, Wrench, X, Zap } from 'lucide-react';
 import { useState } from 'react';
 import type {
@@ -90,24 +89,19 @@ export function GameModals({
   const isShopOrWallet = activeModal === 'shop' || activeModal === 'wallet';
   const effectiveTab = activeModal === 'wallet' ? 'wallet' : shopTab;
 
+  if (activeModal !== 'settings' && activeModal !== 'daily' && !isShopOrWallet) {
+    return null;
+  }
+
   return (
-    <AnimatePresence>
-      {(activeModal === 'settings' || activeModal === 'daily' || isShopOrWallet) && (
-        <motion.div
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#040714]/75 backdrop-blur-md"
-          onClick={onClose}
-        >
-          <motion.div
-            initial={{ scale: 0.88, y: 18, opacity: 0 }}
-            animate={{ scale: 1, y: 0, opacity: 1 }}
-            exit={{ scale: 0.92, y: 14, opacity: 0 }}
-            transition={{ type: 'spring', stiffness: 270, damping: 23 }}
-            onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-[420px] max-h-[90dvh] flex flex-col rounded-[22px] sm:rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#263563] to-[#131B38] shadow-[0_26px_64px_rgba(0,0,0,0.8)] overflow-hidden"
-          >
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center p-2.5 sm:p-4 bg-[#040714]/82 sm:backdrop-blur-sm animate-modal-fade"
+      onClick={onClose}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        className="relative w-full max-w-[420px] max-h-[90dvh] flex flex-col rounded-[22px] sm:rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#263563] to-[#131B38] shadow-[0_24px_56px_rgba(0,0,0,0.8)] overflow-hidden animate-modal-pop"
+      >
             {/* Header Bar */}
             <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 border-b border-white/10 bg-[#1B274C]/70">
               <h2 className="font-display font-bold text-xl sm:text-2xl text-white tracking-wide text-outline-dark">
@@ -586,9 +580,7 @@ export function GameModals({
                 </>
               )}
             </div>
-          </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+      </div>
+    </div>
   );
 }

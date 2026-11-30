@@ -1,4 +1,3 @@
-import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowDown,
   ArrowLeft,
@@ -16,7 +15,7 @@ import {
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { type CSSProperties, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { soundEngine } from '../audio/soundEngine';
 import {
   applyHammerSmash,
@@ -48,7 +47,7 @@ import type {
   TraySlots,
   UserAccount,
 } from '../game/types';
-import { ASSETS, BLOCK_META } from '../theme/palette';
+import { ASSETS, BLOCK_META, type BlockColor } from '../theme/palette';
 import { AvatarBadge } from './AvatarBadge';
 import { HammerIcon } from './NavIcons';
 import { ParticleCanvas } from './ParticleCanvas';
@@ -107,6 +106,191 @@ interface SimState {
   lockElapsed: number;
   lockResets: number;
 }
+
+function getPieceTransform(col: number, cols: number, rowPos: number, rows: number): string {
+  return `translate3d(${(col / cols) * 100}%, ${(rowPos / rows) * 100}%, 0)`;
+}
+
+interface BoardGridCellsProps {
+  board: BoardGrid;
+  ghostCellSet: Set<string>;
+  ghostColor: BlockColor | null;
+  clearHighlightSet: Set<string>;
+  lockedLineKeys: Set<string>;
+  cascadeOffsets: Record<string, number>;
+  cascadeGeneration: number;
+  landedPulseKeys: Set<string>;
+  isTopDangerZone: boolean;
+  hammerMode: boolean;
+  hammerHover: [number, number] | null;
+  onHammerHover: (pos: [number, number]) => void;
+  onHammerCellClick: (row: number, col: number) => void;
+}
+
+const BoardGridCells = memo(function BoardGridCells({
+  board,
+  ghostCellSet,
+  ghostColor,
+  clearHighlightSet,
+  lockedLineKeys,
+  cascadeOffsets,
+  cascadeGeneration,
+  landedPulseKeys,
+  isTopDangerZone,
+  hammerMode,
+  hammerHover,
+  onHammerHover,
+  onHammerCellClick,
+}: BoardGridCellsProps) {
+  return (
+    <>
+      {board.map((rowArr, r) =>
+        rowArr.map((cellColor, c) => {
+          const key = `${r},${c}`;
+          const isGhost = ghostCellSet.has(key);
+          const isLineClearing = clearHighlightSet.has(key);
+          const isLockedRow = lockedLineKeys.has(key);
+          const isLandedPulse = landedPulseKeys.has(key);
+          const dropRows = cascadeOffsets[key] ?? 0;
+
+          const isHammerTarget =
+            hammerMode &&
+            hammerHover !== null &&
+            Math.abs(hammerHover[0] - r) <= 1 &&
+            Math.abs(hammerHover[1] - c) <= 1;
+
+          const activeGhostColor = isGhost ? ghostColor : null;
+          const isBottomRow = r === BOARD_SIZE - 1;
+          const isTopLimitRow = r === 0;
+
+          const animClass =
+            dropRows > 0
+              ? 'animate-cascade-drop'
+              : isLandedPulse
+                ? 'animate-land-pop'
+                : '';
+
+          const dropStyle =
+            dropRows > 0
+              ? ({
+                  '--drop-y': `${-dropRows * 108}%`,
+                  '--drop-dur': `${Math.min(260, 100 + dropRows * 36)}ms`,
+                } as CSSProperties)
+              : undefined;
+
+          return (
+            <div
+              key={key}
+              onPointerEnter={hammerMode ? () => onHammerHover([r, c]) : undefined}
+              onClick={hammerMode ? () => onHammerCellClick(r, c) : undefined}
+              className={`relative min-w-0 min-h-0 aspect-square rounded-[6px] sm:rounded-[8px] flex items-center justify-center transition-colors duration-100 ${
+                hammerMode ? 'cursor-crosshair' : ''
+              } ${
+                isLockedRow
+                  ? 'bg-[#FBCF38]/45 ring-2 ring-[#FFF59E] z-10'
+                  : isHammerTarget
+                    ? 'bg-amber-400/35 ring-2 ring-amber-300'
+                    : isLineClearing
+                      ? 'bg-[#FBCF38]/30 ring-2 ring-[#FBCF38]'
+                      : isTopLimitRow && isTopDangerZone
+                        ? 'bg-rose-500/15 border border-rose-400/35 shadow-[inset_0_2px_4px_rgba(3,6,18,0.68)] animate-pulse'
+                        : isTopLimitRow
+                          ? 'bg-gradient-to-b from-[#2A264A] to-[#1D2240] border border-rose-400/15 shadow-[inset_0_2px_4px_rgba(3,6,18,0.68)]'
+                          : isBottomRow
+                            ? 'bg-gradient-to-b from-[#25335B] to-[#1B2648] border border-[#80F2FC]/15 shadow-[inset_0_2px_4px_rgba(3,6,18,0.68)]'
+                            : 'bg-gradient-to-b from-[#232F52] to-[#1A2442] border border-white/[0.04] shadow-[inset_0_2px_4px_rgba(3,6,18,0.68)]'
+              }`}
+            >
+              {cellColor && (
+                <img
+                  key={`${key}_${cellColor}_${dropRows > 0 ? cascadeGeneration : 's'}`}
+                  style={dropStyle}
+                  src={BLOCK_META[cellColor].sprite}
+                  alt=""
+                  draggable={false}
+                  decoding="async"
+                  className={`w-full h-full object-contain pointer-events-none ${animClass} ${
+                    isLockedRow || isLineClearing ? 'brightness-125' : ''
+                  } ${isLockedRow ? 'scale-[1.04]' : ''}`}
+                />
+              )}
+
+              {isLockedRow && (
+                <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                  <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]" />
+                </div>
+              )}
+
+              {!cellColor && activeGhostColor && (
+                <img
+                  src={BLOCK_META[activeGhostColor].sprite}
+                  alt=""
+                  draggable={false}
+                  decoding="async"
+                  className="w-full h-full object-contain opacity-38 pointer-events-none scale-[0.94] ring-1 ring-white/40 rounded-[6px]"
+                />
+              )}
+            </div>
+          );
+        }),
+      )}
+    </>
+  );
+});
+
+const UpcomingQueueTray = memo(function UpcomingQueueTray({ queue }: { queue: TraySlots }) {
+  return (
+    <div className="flex-1 w-full h-[64px] min-[390px]:h-[72px] sm:h-[82px] rounded-[18px] sm:rounded-[20px] tray-dock-bevel px-1.5 sm:px-3 grid grid-cols-3 items-center justify-items-center gap-1 sm:gap-1.5">
+      {queue.map((piece, idx) => (
+        <div
+          key={piece ? piece.uid : `q_${idx}`}
+          className={`relative w-full h-[50px] min-[390px]:h-[56px] sm:h-[66px] rounded-xl border flex items-center justify-center ${
+            idx === 0
+              ? 'bg-[#80F2FC]/12 border-[#80F2FC]/45'
+              : 'bg-[#1B2649]/50 border-white/[0.06]'
+          }`}
+        >
+          {idx === 0 && (
+            <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-1.5 sm:px-2 py-[1px] rounded-full bg-[#198CE8] border border-[#80F2FC]/70 text-[8px] sm:text-[9px] font-black tracking-wider text-white">
+              NEXT
+            </span>
+          )}
+          {piece && (
+            <div
+              style={{
+                gridTemplateColumns: `repeat(${piece.cols}, auto)`,
+                gridTemplateRows: `repeat(${piece.rows}, auto)`,
+              }}
+              className="grid gap-[1.5px] drop-shadow-[0_2px_4px_rgba(0,0,0,0.4)]"
+            >
+              {piece.cells.map(([r, c], cIdx) => {
+                const maxDim = Math.max(piece.rows, piece.cols);
+                const miniSize =
+                  maxDim >= 5 ? 8 : maxDim === 4 ? 10 : maxDim === 3 ? 13 : maxDim === 2 ? 17 : 20;
+                return (
+                  <img
+                    key={cIdx}
+                    src={BLOCK_META[piece.color].sprite}
+                    alt=""
+                    draggable={false}
+                    decoding="async"
+                    style={{
+                      gridRowStart: r + 1,
+                      gridColumnStart: c + 1,
+                      width: `${miniSize}px`,
+                      height: `${miniSize}px`,
+                    }}
+                    className="object-contain pointer-events-none"
+                  />
+                );
+              })}
+            </div>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+});
 
 export function GameplayScreen({
   user,
@@ -491,6 +675,14 @@ export function GameplayScreen({
         sim.lockResets += 1;
       }
       soundEngine.playPickup();
+      if (fallingNodeRef.current) {
+        fallingNodeRef.current.style.transform = getPieceTransform(
+          nextCol,
+          sim.active.piece.cols,
+          sim.active.row + sim.active.subRow,
+          sim.active.piece.rows,
+        );
+      }
       setActivePiece(sim.active);
     },
     [paused, gameOver, hammerMode],
@@ -574,7 +766,12 @@ export function GameplayScreen({
           cur.subRow = 0;
           sim.lockElapsed += dt;
           if (fallingNodeRef.current) {
-            fallingNodeRef.current.style.top = `${(cur.row / BOARD_SIZE) * 100}%`;
+            fallingNodeRef.current.style.transform = getPieceTransform(
+              cur.col,
+              cur.piece.cols,
+              cur.row,
+              cur.piece.rows,
+            );
           }
           if (sim.lockElapsed >= (sim.softDropping ? 0.08 : 0.24)) {
             lockActivePieceAt(cur.piece, cur.row, cur.col);
@@ -600,7 +797,12 @@ export function GameplayScreen({
           }
 
           if (fallingNodeRef.current) {
-            fallingNodeRef.current.style.top = `${((cur.row + cur.subRow) / BOARD_SIZE) * 100}%`;
+            fallingNodeRef.current.style.transform = getPieceTransform(
+              cur.col,
+              cur.piece.cols,
+              cur.row + cur.subRow,
+              cur.piece.rows,
+            );
           }
 
           if (rowChanged) {
@@ -844,7 +1046,8 @@ export function GameplayScreen({
         src={ASSETS.bgGameplay}
         alt=""
         aria-hidden="true"
-        className="absolute inset-0 w-full h-full object-cover object-center scale-[1.02] blur-[1px] pointer-events-none"
+        decoding="async"
+        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
       />
       <div
         className="absolute inset-0 pointer-events-none"
@@ -856,47 +1059,41 @@ export function GameplayScreen({
 
       {/* Desktop Top-Left Profile Pill */}
       <div className="hidden md:flex fixed top-4 left-5 z-30 items-center">
-        <motion.button
+        <button
           type="button"
-          whileHover={{ scale: 1.04 }}
-          whileTap={{ scale: 0.95 }}
           onClick={onOpenProfile}
-          className="flex items-center gap-2 pr-3.5 pl-1.5 py-1 rounded-full bg-[#162040]/85 backdrop-blur-md border border-[#8AB4F8]/40 shadow-lg cursor-pointer hover:border-[#80F2FC]/75"
+          className="flex items-center gap-2 pr-3.5 pl-1.5 py-1 rounded-full bg-[#162040]/92 border border-[#8AB4F8]/40 shadow-lg cursor-pointer transition-transform duration-150 hover:scale-105 hover:border-[#80F2FC]/75 active:scale-95"
         >
           <AvatarBadge avatarId={user.avatarId} sizeClass="w-8 h-8" />
           <div className="text-left leading-tight">
             <div className="text-xs font-extrabold text-white max-w-[120px] truncate">{user.name}</div>
             <div className="text-[10px] font-bold text-[#80F2FC]">@{user.username}</div>
           </div>
-        </motion.button>
+        </button>
       </div>
 
       {/* Desktop Top-Right Coins Wallet + Pause */}
       <div className="hidden md:flex fixed top-4 right-5 z-30 items-center gap-2.5">
-        <motion.button
+        <button
           type="button"
-          whileHover={{ scale: 1.05 }}
-          whileTap={{ scale: 0.94 }}
           onClick={onOpenWallet}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#162040]/85 backdrop-blur-md border border-[#FBCF38]/45 text-[#FBCF38] font-bold text-xs shadow-lg cursor-pointer hover:border-[#FBCF38]/75"
+          className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#162040]/92 border border-[#FBCF38]/45 text-[#FBCF38] font-bold text-xs shadow-lg cursor-pointer transition-transform duration-150 hover:scale-105 hover:border-[#FBCF38]/75 active:scale-95"
         >
           <Coins className="w-4 h-4" />
           <span>{progress.coins.toLocaleString()}</span>
-        </motion.button>
+        </button>
 
-        <motion.button
+        <button
           type="button"
           onClick={() => {
             soundEngine.playClick();
             setPaused(true);
           }}
-          whileHover={{ scale: 1.07 }}
-          whileTap={{ scale: 0.9 }}
           aria-label="Pause game"
-          className="w-11 h-11 rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer hover:brightness-110"
+          className="w-11 h-11 rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer hover:brightness-110 hover:scale-105 active:scale-90"
         >
           <Pause className="w-5 h-5 fill-current" />
-        </motion.button>
+        </button>
       </div>
 
       {/* Responsive Centered Gameplay Column */}
@@ -907,7 +1104,7 @@ export function GameplayScreen({
             type="button"
             onClick={onOpenProfile}
             aria-label="Open Profile"
-            className="flex items-center gap-2 pr-2.5 pl-1 py-0.5 rounded-full bg-[#162040]/85 backdrop-blur-md border border-[#8AB4F8]/40 shadow cursor-pointer min-w-0 max-w-[54%]"
+            className="flex items-center gap-2 pr-2.5 pl-1 py-0.5 rounded-full bg-[#162040]/92 border border-[#8AB4F8]/40 shadow cursor-pointer min-w-0 max-w-[54%] active:scale-95"
           >
             <AvatarBadge avatarId={user.avatarId} sizeClass="w-7 h-7 shrink-0" />
             <div className="text-left leading-tight min-w-0">
@@ -920,7 +1117,7 @@ export function GameplayScreen({
             <button
               type="button"
               onClick={onOpenWallet}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#162040]/85 border border-[#FBCF38]/45 text-[#FBCF38] font-bold text-xs cursor-pointer shadow"
+              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#162040]/92 border border-[#FBCF38]/45 text-[#FBCF38] font-bold text-xs cursor-pointer shadow active:scale-95"
             >
               <Coins className="w-3.5 h-3.5" />
               <span className="tabular-nums text-white">{progress.coins.toLocaleString()}</span>
@@ -929,18 +1126,17 @@ export function GameplayScreen({
               </span>
             </button>
 
-            <motion.button
+            <button
               type="button"
               onClick={() => {
                 soundEngine.playClick();
                 setPaused(true);
               }}
-              whileTap={{ scale: 0.9 }}
               aria-label="Pause game"
-              className="w-9 h-9 rounded-xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer"
+              className="w-9 h-9 rounded-xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-90"
             >
               <Pause className="w-4 h-4 fill-current" />
-            </motion.button>
+            </button>
           </div>
         </div>
 
@@ -950,15 +1146,9 @@ export function GameplayScreen({
             <span className="text-[10px] sm:text-xs font-extrabold uppercase tracking-wider text-white/95 text-outline-dark">
               SCORE
             </span>
-            <motion.span
-              key={score}
-              initial={{ scale: score > 0 ? 1.1 : 1 }}
-              animate={{ scale: 1 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 22 }}
-              className="font-display font-bold text-2xl min-[390px]:text-3xl sm:text-[36px] text-white text-outline-dark tabular-nums origin-left"
-            >
+            <span className="font-display font-bold text-2xl min-[390px]:text-3xl sm:text-[36px] text-white text-outline-dark tabular-nums origin-left">
               {score.toLocaleString()}
-            </motion.span>
+            </span>
           </div>
 
           <div className="flex items-center gap-1.5 sm:gap-2">
@@ -973,7 +1163,8 @@ export function GameplayScreen({
             <img
               src={ASSETS.iconCrown}
               alt="Crown"
-              className="w-7 h-7 min-[390px]:w-8 min-[390px]:h-8 sm:w-10 sm:h-10 drop-shadow-[0_3px_10px_rgba(251,207,56,0.5)]"
+              decoding="async"
+              className="w-7 h-7 min-[390px]:w-8 min-[390px]:h-8 sm:w-10 sm:h-10 drop-shadow-[0_3px_8px_rgba(251,207,56,0.45)]"
             />
           </div>
         </header>
@@ -1014,11 +1205,11 @@ export function GameplayScreen({
 
         {/* Center 8x8 Board Slot (Auto-fits remaining height & width without clipping) */}
         <div className="flex-1 min-h-0 w-full flex items-center justify-center [container-type:size]">
-          <motion.div
-            animate={boardShake ? { x: [-4, 4, -3, 3, 0], y: [2, -2, 1, 0] } : { x: 0, y: 0 }}
-            transition={{ duration: 0.25 }}
+          <div
             style={{ width: 'min(100cqw, 100cqh)', height: 'min(100cqw, 100cqh)' }}
-            className={`relative aspect-square rounded-[18px] sm:rounded-[22px] p-1.5 sm:p-2.5 ring-1 ring-inset ring-white/15 ${frameClass}`}
+            className={`relative aspect-square rounded-[18px] sm:rounded-[22px] p-1.5 sm:p-2.5 ring-1 ring-inset ring-white/15 ${frameClass} ${
+              boardShake ? 'animate-board-shake' : ''
+            }`}
           >
           {/* Equipped Nut & Bolt Hardware Corner Accents */}
           {[
@@ -1096,120 +1287,50 @@ export function GameplayScreen({
               onPointerLeave={() => setHammerHover(null)}
               className="relative w-full h-full grid grid-cols-8 grid-rows-8 gap-[2px] sm:gap-[3px]"
             >
-              {board.map((rowArr, r) =>
-                rowArr.map((cellColor, c) => {
-                  const key = `${r},${c}`;
-                  const isGhost = ghostCellSet.has(key);
-                  const isLineClearing = clearHighlightSet.has(key);
-                  const isLockedRow = lockedLineKeys.has(key);
-                  const isLandedPulse = landedPulseKeys.has(key);
-                  const dropRows = cascadeOffsets[key] ?? 0;
+              <BoardGridCells
+                board={board}
+                ghostCellSet={ghostCellSet}
+                ghostColor={activePiece?.piece.color ?? null}
+                clearHighlightSet={clearHighlightSet}
+                lockedLineKeys={lockedLineKeys}
+                cascadeOffsets={cascadeOffsets}
+                cascadeGeneration={cascadeGeneration}
+                landedPulseKeys={landedPulseKeys}
+                isTopDangerZone={isTopDangerZone}
+                hammerMode={hammerMode}
+                hammerHover={hammerHover}
+                onHammerHover={setHammerHover}
+                onHammerCellClick={handleHammerCellClick}
+              />
 
-                  const isHammerTarget =
-                    hammerMode &&
-                    hammerHover !== null &&
-                    Math.abs(hammerHover[0] - r) <= 1 &&
-                    Math.abs(hammerHover[1] - c) <= 1;
-
-                  const ghostColor = isGhost && activePiece ? activePiece.piece.color : null;
-                  const isBottomRow = r === BOARD_SIZE - 1;
-                  const isTopLimitRow = r === 0;
-
-                  return (
-                    <div
-                      key={key}
-                      onPointerEnter={() => hammerMode && setHammerHover([r, c])}
-                      onClick={() => hammerMode && handleHammerCellClick(r, c)}
-                      className={`relative min-w-0 min-h-0 aspect-square rounded-[6px] sm:rounded-[8px] flex items-center justify-center transition-colors duration-100 ${
-                        hammerMode ? 'cursor-crosshair' : ''
-                      } ${
-                        isLockedRow
-                          ? 'bg-[#FBCF38]/45 ring-2 ring-[#FFF59E] z-10'
-                          : isHammerTarget
-                            ? 'bg-amber-400/35 ring-2 ring-amber-300'
-                            : isLineClearing
-                              ? 'bg-[#FBCF38]/30 ring-2 ring-[#FBCF38]'
-                              : isTopLimitRow && isTopDangerZone
-                                ? 'bg-rose-500/15 border border-rose-400/35 shadow-[inset_0_2px_4px_rgba(3,6,18,0.68)] animate-pulse'
-                                : isTopLimitRow
-                                  ? 'bg-gradient-to-b from-[#2A264A] to-[#1D2240] border border-rose-400/15 shadow-[inset_0_2px_4px_rgba(3,6,18,0.68)]'
-                                  : isBottomRow
-                                    ? 'bg-gradient-to-b from-[#25335B] to-[#1B2648] border border-[#80F2FC]/15 shadow-[inset_0_2px_4px_rgba(3,6,18,0.68)]'
-                                    : 'bg-gradient-to-b from-[#232F52] to-[#1A2442] border border-white/[0.04] shadow-[inset_0_2px_4px_rgba(3,6,18,0.68)]'
-                      }`}
-                    >
-                      {/* Locked / Stacked Board Blocks */}
-                      {cellColor && (
-                        <motion.img
-                          key={`${key}_${cellColor}_${dropRows > 0 ? cascadeGeneration : 'static'}`}
-                          initial={
-                            dropRows > 0
-                              ? { y: `${-dropRows * 108}%`, scale: 1 }
-                              : isLandedPulse
-                                ? { scale: 1.08, y: -3 }
-                                : { scale: 1, y: 0 }
-                          }
-                          animate={{ y: 0, scale: isLockedRow ? 1.04 : 1 }}
-                          transition={
-                            dropRows > 0
-                              ? {
-                                  duration: Math.min(0.26, 0.1 + dropRows * 0.036),
-                                  ease: [0.45, 0, 0.95, 1],
-                                }
-                              : { type: 'spring', stiffness: 420, damping: 24 }
-                          }
-                          src={BLOCK_META[cellColor].sprite}
-                          alt=""
-                          draggable={false}
-                          className={`w-full h-full object-contain pointer-events-none ${
-                            isLockedRow || isLineClearing ? 'brightness-125' : ''
-                          }`}
-                        />
-                      )}
-
-                      {isLockedRow && (
-                        <motion.div
-                          initial={{ scale: 0.4, opacity: 0 }}
-                          animate={{ scale: 1, opacity: 0.95 }}
-                          className="absolute inset-0 flex items-center justify-center pointer-events-none"
-                        >
-                          <Lock className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)]" />
-                        </motion.div>
-                      )}
-
-                      {/* Landing Ghost Preview Shadow */}
-                      {!cellColor && ghostColor && (
-                        <img
-                          src={BLOCK_META[ghostColor].sprite}
-                          alt=""
-                          draggable={false}
-                          className="w-full h-full object-contain opacity-38 pointer-events-none scale-[0.94] ring-1 ring-white/40 rounded-[6px]"
-                        />
-                      )}
-                    </div>
-                  );
-                }),
-              )}
-
-              {/* Live 60 FPS Continuous Falling Player-Controlled Piece */}
+              {/* GPU-Composited 60 FPS Continuous Falling Player-Controlled Piece */}
               {activePiece && !hammerMode && (
                 <div
                   ref={fallingNodeRef}
                   style={{
-                    top: `${((activePiece.row + activePiece.subRow) / BOARD_SIZE) * 100}%`,
-                    left: `${(activePiece.col / BOARD_SIZE) * 100}%`,
+                    top: 0,
+                    left: 0,
                     width: `${(activePiece.piece.cols / BOARD_SIZE) * 100}%`,
                     height: `${(activePiece.piece.rows / BOARD_SIZE) * 100}%`,
+                    transform: getPieceTransform(
+                      activePiece.col,
+                      activePiece.piece.cols,
+                      activePiece.row + activePiece.subRow,
+                      activePiece.piece.rows,
+                    ),
+                    willChange: 'transform',
                     gridTemplateColumns: `repeat(${activePiece.piece.cols}, 1fr)`,
                     gridTemplateRows: `repeat(${activePiece.piece.rows}, 1fr)`,
                   }}
-                  className="absolute z-25 grid gap-[2px] sm:gap-[3px] pointer-events-none drop-shadow-[0_8px_16px_rgba(0,0,0,0.55)] transition-[left] duration-75 ease-out"
+                  className="absolute z-25 grid gap-[2px] sm:gap-[3px] pointer-events-none"
                 >
                   {activePiece.piece.cells.map(([r, c], idx) => (
                     <img
                       key={idx}
                       src={BLOCK_META[activePiece.piece.color].sprite}
                       alt=""
+                      draggable={false}
+                      decoding="async"
                       style={{ gridRowStart: r + 1, gridColumnStart: c + 1 }}
                       className="w-full h-full object-contain"
                     />
@@ -1222,52 +1343,39 @@ export function GameplayScreen({
             <ParticleCanvas burst={burst} />
 
             {/* Floating Callouts */}
-            <AnimatePresence>
-              {callouts.map((c) => (
-                <motion.div
-                  key={c.id}
-                  initial={{ opacity: 0, y: 12, scale: 0.75 }}
-                  animate={{ opacity: 1, y: -26, scale: 1.05 }}
-                  exit={{ opacity: 0, y: -52, scale: 0.9 }}
-                  transition={{ duration: 0.7 }}
-                  style={{ left: `${c.xPercent}%`, top: `${c.yPercent}%` }}
-                  className="absolute -translate-x-1/2 -translate-y-1/2 z-40 pointer-events-none text-center"
-                >
-                  {c.subtext && (
-                    <div className="font-display font-bold text-sm sm:text-base tracking-wider text-[#80F2FC] text-outline-dark whitespace-nowrap">
-                      {c.subtext}
-                    </div>
-                  )}
-                  <div
-                    className="font-display font-bold text-2xl sm:text-3xl text-outline-dark"
-                    style={{ color: c.color }}
-                  >
-                    {c.text}
+            {callouts.map((c) => (
+              <div
+                key={c.id}
+                style={{ left: `${c.xPercent}%`, top: `${c.yPercent}%` }}
+                className="absolute z-40 pointer-events-none text-center animate-float-callout"
+              >
+                {c.subtext && (
+                  <div className="font-display font-bold text-sm sm:text-base tracking-wider text-[#80F2FC] text-outline-dark whitespace-nowrap">
+                    {c.subtext}
                   </div>
-                </motion.div>
-              ))}
-            </AnimatePresence>
+                )}
+                <div
+                  className="font-display font-bold text-2xl sm:text-3xl text-outline-dark"
+                  style={{ color: c.color }}
+                >
+                  {c.text}
+                </div>
+              </div>
+            ))}
 
             {/* Level Up Banner */}
-            <AnimatePresence>
-              {levelBanner !== null && (
-                <motion.div
-                  initial={{ scale: 0.6, opacity: 0 }}
-                  animate={{ scale: 1, opacity: 1 }}
-                  exit={{ scale: 0.85, opacity: 0 }}
-                  className="absolute inset-x-6 top-1/2 -translate-y-1/2 z-40 py-3 px-4 rounded-2xl bg-gradient-to-r from-[#20BF49]/95 via-[#1898D8]/95 to-[#9E44EE]/95 border-2 border-[#FBCF38] shadow-[0_12px_32px_rgba(0,0,0,0.6)] text-center pointer-events-none"
-                >
-                  <div className="font-display font-bold text-2xl text-white text-outline-dark">
-                    LEVEL {levelBanner} UNLOCKED!
-                  </div>
-                  <div className="text-xs font-extrabold text-[#FFF79A]">
-                    SPEED INCREASED • +50 BONUS COINS
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
+            {levelBanner !== null && (
+              <div className="absolute inset-x-6 top-1/2 -translate-y-1/2 z-40 py-3 px-4 rounded-2xl bg-gradient-to-r from-[#20BF49]/95 via-[#1898D8]/95 to-[#9E44EE]/95 border-2 border-[#FBCF38] shadow-[0_12px_28px_rgba(0,0,0,0.6)] text-center pointer-events-none animate-modal-pop">
+                <div className="font-display font-bold text-2xl text-white text-outline-dark">
+                  LEVEL {levelBanner} UNLOCKED!
+                </div>
+                <div className="text-xs font-extrabold text-[#FFF79A]">
+                  SPEED INCREASED • +50 BONUS COINS
+                </div>
+              </div>
+            )}
           </div>
-          </motion.div>
+          </div>
         </div>
 
         {/* Responsive Movement Control Bar (Left / Rotate / Soft Drop / Hard Drop / Right) */}
@@ -1343,63 +1451,14 @@ export function GameplayScreen({
 
         {/* Upcoming Queue Dock (Next 3 Shapes) + Boosters */}
         <div className="w-full flex items-center justify-center gap-1.5 sm:gap-2.5 shrink-0">
-          <div className="flex-1 w-full h-[64px] min-[390px]:h-[72px] sm:h-[82px] rounded-[18px] sm:rounded-[20px] tray-dock-bevel px-1.5 sm:px-3 grid grid-cols-3 items-center justify-items-center gap-1 sm:gap-1.5">
-            {queue.map((piece, idx) => (
-              <div
-                key={piece ? piece.uid : `q_${idx}`}
-                className={`relative w-full h-[50px] min-[390px]:h-[56px] sm:h-[66px] rounded-xl border flex items-center justify-center ${
-                  idx === 0
-                    ? 'bg-[#80F2FC]/12 border-[#80F2FC]/45'
-                    : 'bg-[#1B2649]/50 border-white/[0.06]'
-                }`}
-              >
-                {idx === 0 && (
-                  <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-1.5 sm:px-2 py-[1px] rounded-full bg-[#198CE8] border border-[#80F2FC]/70 text-[8px] sm:text-[9px] font-black tracking-wider text-white">
-                    NEXT
-                  </span>
-                )}
-                {piece && (
-                  <div
-                    style={{
-                      gridTemplateColumns: `repeat(${piece.cols}, auto)`,
-                      gridTemplateRows: `repeat(${piece.rows}, auto)`,
-                    }}
-                    className="grid gap-[1.5px] drop-shadow-[0_3px_5px_rgba(0,0,0,0.45)]"
-                  >
-                    {piece.cells.map(([r, c], cIdx) => {
-                      const maxDim = Math.max(piece.rows, piece.cols);
-                      const miniSize =
-                        maxDim >= 5 ? 8 : maxDim === 4 ? 10 : maxDim === 3 ? 13 : maxDim === 2 ? 17 : 20;
-                      return (
-                        <img
-                          key={cIdx}
-                          src={BLOCK_META[piece.color].sprite}
-                          alt=""
-                          draggable={false}
-                          style={{
-                            gridRowStart: r + 1,
-                            gridColumnStart: c + 1,
-                            width: `${miniSize}px`,
-                            height: `${miniSize}px`,
-                          }}
-                          className="object-contain pointer-events-none"
-                        />
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
+          <UpcomingQueueTray queue={queue} />
 
           <div className="flex flex-row md:fixed md:bottom-5 md:right-6 items-center gap-1.5 sm:gap-2 z-30 shrink-0">
-            <motion.button
+            <button
               type="button"
-              whileHover={{ scale: 1.07, y: -2 }}
-              whileTap={{ scale: 0.9 }}
               onClick={handleHammerToggle}
               aria-label="Hammer Smash Booster"
-              className={`relative w-10 h-10 min-[390px]:w-11 min-[390px]:h-11 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center cursor-pointer ${
+              className={`relative w-10 h-10 min-[390px]:w-11 min-[390px]:h-11 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center cursor-pointer hover:scale-105 active:scale-90 ${
                 hammerMode ? 'ring-2 ring-[#FBCF38] brightness-125' : 'hover:brightness-110'
               }`}
             >
@@ -1411,15 +1470,13 @@ export function GameplayScreen({
               >
                 {progress.hammers > 0 ? progress.hammers : <Plus className="w-2.5 h-2.5 stroke-[3]" />}
               </span>
-            </motion.button>
+            </button>
 
-            <motion.button
+            <button
               type="button"
-              whileHover={{ scale: 1.07, y: -2 }}
-              whileTap={{ scale: 0.9 }}
               onClick={handleRefreshQueue}
               aria-label="Swap Upcoming Queue"
-              className="relative w-10 h-10 min-[390px]:w-11 min-[390px]:h-11 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer hover:brightness-110"
+              className="relative w-10 h-10 min-[390px]:w-11 min-[390px]:h-11 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer hover:brightness-110 hover:scale-105 active:scale-90"
             >
               <RefreshCw className="w-4 h-4 sm:w-5 sm:h-5 text-[#EAF2FF] stroke-[2.5]" />
               <span className="absolute -bottom-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#1D9AEF] border-2 border-[#121936] flex items-center justify-center text-[9px] font-black text-white shadow">
@@ -1429,155 +1486,131 @@ export function GameplayScreen({
                     ? progress.refreshes
                     : '40'}
               </span>
-            </motion.button>
+            </button>
           </div>
         </div>
       </div>
 
       {/* Pause Modal */}
-      <AnimatePresence>
-        {paused && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040714]/75 backdrop-blur-md"
-          >
-            <motion.div
-              initial={{ scale: 0.85, opacity: 0 }}
-              animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="w-full max-w-[340px] max-h-[90dvh] overflow-y-auto custom-scroll rounded-[24px] sm:rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#25335E] to-[#131B38] p-5 sm:p-6 text-center space-y-3.5 sm:space-y-4 shadow-2xl"
-            >
-              <h2 className="font-display font-bold text-3xl text-white text-outline-dark">
-                PAUSED
-              </h2>
+      {paused && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040714]/84 sm:backdrop-blur-sm animate-modal-fade">
+          <div className="w-full max-w-[340px] max-h-[90dvh] overflow-y-auto custom-scroll rounded-[24px] sm:rounded-[28px] border-2 border-[#8AB4F8]/55 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#25335E] to-[#131B38] p-5 sm:p-6 text-center space-y-3.5 sm:space-y-4 shadow-2xl animate-modal-pop">
+            <h2 className="font-display font-bold text-3xl text-white text-outline-dark">
+              PAUSED
+            </h2>
 
-              <p className="text-xs text-[#9BB4E8]">
-                Controls: ← / → Move • ↑ Rotate • ↓ Faster • Space Drop
-              </p>
+            <p className="text-xs text-[#9BB4E8]">
+              Controls: ← / → Move • ↑ Rotate • ↓ Faster • Space Drop
+            </p>
 
-              <div className="space-y-2.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    setPaused(false);
-                  }}
-                  className="w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#78EB48] to-[#1DA93B] border-2 border-[#FCE278] font-display font-bold text-xl text-white flex items-center justify-center gap-2 cursor-pointer hover:brightness-105 active:scale-95"
-                >
-                  <Play className="w-5 h-5 fill-current" /> RESUME
-                </button>
+            <div className="space-y-2.5">
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setPaused(false);
+                }}
+                className="w-full py-3.5 rounded-2xl bg-gradient-to-b from-[#78EB48] to-[#1DA93B] border-2 border-[#FCE278] font-display font-bold text-xl text-white flex items-center justify-center gap-2 cursor-pointer hover:brightness-105 active:scale-95"
+              >
+                <Play className="w-5 h-5 fill-current" /> RESUME
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
-                  className="w-full py-3 rounded-2xl slate-btn-bevel font-bold text-white flex items-center justify-center gap-2 cursor-pointer hover:brightness-110"
-                >
-                  {settings.soundEnabled ? (
-                    <Volume2 className="w-5 h-5 text-[#80F2FC]" />
-                  ) : (
-                    <VolumeX className="w-5 h-5 text-slate-400" />
-                  )}
-                  Sound: {settings.soundEnabled ? 'ON' : 'OFF'}
-                </button>
+              <button
+                type="button"
+                onClick={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
+                className="w-full py-3 rounded-2xl slate-btn-bevel font-bold text-white flex items-center justify-center gap-2 cursor-pointer hover:brightness-110"
+              >
+                {settings.soundEnabled ? (
+                  <Volume2 className="w-5 h-5 text-[#80F2FC]" />
+                ) : (
+                  <VolumeX className="w-5 h-5 text-slate-400" />
+                )}
+                Sound: {settings.soundEnabled ? 'ON' : 'OFF'}
+              </button>
 
-                <button
-                  type="button"
-                  onClick={handleRestart}
-                  className="w-full py-3 rounded-2xl slate-btn-bevel font-bold text-white flex items-center justify-center gap-2 cursor-pointer hover:brightness-110"
-                >
-                  <RotateCcw className="w-5 h-5 text-[#FBCF38]" /> Restart Run
-                </button>
+              <button
+                type="button"
+                onClick={handleRestart}
+                className="w-full py-3 rounded-2xl slate-btn-bevel font-bold text-white flex items-center justify-center gap-2 cursor-pointer hover:brightness-110"
+              >
+                <RotateCcw className="w-5 h-5 text-[#FBCF38]" /> Restart Run
+              </button>
 
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    onExitHome();
-                  }}
-                  className="w-full py-3 rounded-2xl bg-rose-600/80 border border-rose-300/40 font-bold text-white flex items-center justify-center gap-2 cursor-pointer hover:bg-rose-600"
-                >
-                  <Home className="w-5 h-5" /> Front Page
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onExitHome();
+                }}
+                className="w-full py-3 rounded-2xl bg-rose-600/80 border border-rose-300/40 font-bold text-white flex items-center justify-center gap-2 cursor-pointer hover:bg-rose-600"
+              >
+                <Home className="w-5 h-5" /> Front Page
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Game Over Modal */}
-      <AnimatePresence>
-        {gameOver && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040714]/80 backdrop-blur-md"
-          >
-            <motion.div
-              initial={{ scale: 0.82, y: 20, opacity: 0 }}
-              animate={{ scale: 1, y: 0, opacity: 1 }}
-              exit={{ scale: 0.9, opacity: 0 }}
-              className="w-full max-w-[360px] max-h-[90dvh] overflow-y-auto custom-scroll rounded-[24px] sm:rounded-[28px] border-2 border-[#FBCF38]/65 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#2A396B] to-[#131B38] p-5 sm:p-6 text-center space-y-3.5 sm:space-y-4 shadow-2xl"
-            >
+      {gameOver && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040714]/86 sm:backdrop-blur-sm animate-modal-fade">
+          <div className="w-full max-w-[360px] max-h-[90dvh] overflow-y-auto custom-scroll rounded-[24px] sm:rounded-[28px] border-2 border-[#FBCF38]/65 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#2A396B] to-[#131B38] p-5 sm:p-6 text-center space-y-3.5 sm:space-y-4 shadow-2xl animate-modal-pop">
+            <div>
+              {isNewHighScore && (
+                <div className="inline-block px-3 py-1 rounded-full bg-[#FBCF38] text-[#1A1302] text-xs font-black uppercase tracking-wider mb-2">
+                  New High Score!
+                </div>
+              )}
+              <h2 className="font-display font-bold text-3xl text-white text-outline-dark">
+                GAME OVER
+              </h2>
+              <p className="text-xs font-semibold text-[#B4C6F0] mt-1">
+                Blocks reached the top boundary • Level {progress.level}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3 rounded-2xl bg-[#0F162F]/80 border border-white/10 p-4">
               <div>
-                {isNewHighScore && (
-                  <div className="inline-block px-3 py-1 rounded-full bg-[#FBCF38] text-[#1A1302] text-xs font-black uppercase tracking-wider mb-2">
-                    New High Score!
-                  </div>
-                )}
-                <h2 className="font-display font-bold text-3xl text-white text-outline-dark">
-                  GAME OVER
-                </h2>
-                <p className="text-xs font-semibold text-[#B4C6F0] mt-1">
-                  Blocks reached the top boundary • Level {progress.level}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 rounded-2xl bg-[#0F162F]/80 border border-white/10 p-4">
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase text-[#98B0E8]">
-                    Final Score
-                  </div>
-                  <div className="font-display font-bold text-2xl text-white">
-                    {score.toLocaleString()}
-                  </div>
+                <div className="text-[11px] font-extrabold uppercase text-[#98B0E8]">
+                  Final Score
                 </div>
-                <div>
-                  <div className="text-[11px] font-extrabold uppercase text-[#FBCF38]">
-                    High Score
-                  </div>
-                  <div className="font-display font-bold text-2xl text-[#FBCF38]">
-                    {displayHighScore.toLocaleString()}
-                  </div>
+                <div className="font-display font-bold text-2xl text-white">
+                  {score.toLocaleString()}
                 </div>
               </div>
-
-              <div className="flex gap-2.5">
-                <button
-                  type="button"
-                  onClick={handleRestart}
-                  className="flex-1 py-3.5 rounded-2xl bg-gradient-to-b from-[#78EB48] to-[#1DA93B] border-2 border-[#FCE278] font-display font-bold text-lg text-white flex items-center justify-center gap-2 cursor-pointer hover:brightness-105 active:scale-95"
-                >
-                  <RotateCcw className="w-5 h-5" /> RESTART
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playClick();
-                    onExitHome();
-                  }}
-                  aria-label="Home"
-                  className="px-4 py-3.5 rounded-2xl slate-btn-bevel font-display font-bold text-base text-white flex items-center justify-center gap-1.5 cursor-pointer hover:brightness-110"
-                >
-                  <Home className="w-5 h-5" /> HOME
-                </button>
+              <div>
+                <div className="text-[11px] font-extrabold uppercase text-[#FBCF38]">
+                  High Score
+                </div>
+                <div className="font-display font-bold text-2xl text-[#FBCF38]">
+                  {displayHighScore.toLocaleString()}
+                </div>
               </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </div>
+
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={handleRestart}
+                className="flex-1 py-3.5 rounded-2xl bg-gradient-to-b from-[#78EB48] to-[#1DA93B] border-2 border-[#FCE278] font-display font-bold text-lg text-white flex items-center justify-center gap-2 cursor-pointer hover:brightness-105 active:scale-95"
+              >
+                <RotateCcw className="w-5 h-5" /> RESTART
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onExitHome();
+                }}
+                aria-label="Home"
+                className="px-4 py-3.5 rounded-2xl slate-btn-bevel font-display font-bold text-base text-white flex items-center justify-center gap-1.5 cursor-pointer hover:brightness-110"
+              >
+                <Home className="w-5 h-5" /> HOME
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

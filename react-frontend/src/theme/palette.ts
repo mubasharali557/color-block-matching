@@ -89,11 +89,8 @@ export const ASSETS = {
   bgFrontpage: '/assets/bg_frontpage.webp',
   bgGameplay: '/assets/bg_gameplay.webp',
   btnPlay: '/assets/btn_play.webp',
-  btnSlate: '/assets/btn_slate.webp',
   iconCrown: '/assets/icon_crown.webp',
   iconStar: '/assets/icon_star.webp',
   iconSparkle: '/assets/icon_sparkle.webp',
-  panelBoard: '/assets/panel_board.webp',
-  panelTray: '/assets/panel_tray.webp',
 } as const;
 

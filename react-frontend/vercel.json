@@ -4,6 +4,16 @@
       "source": "/api/(.*)",
       "destination": "/api/index?__path=$1"
     }
+  ],
+  "headers": [
+    {
+      "source": "/assets/(.*\\.webp)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, stale-while-revalidate=604800"
+        }
+      ]
+    }
   ]
 }
-

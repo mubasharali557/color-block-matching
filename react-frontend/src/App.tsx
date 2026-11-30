@@ -1,12 +1,8 @@
-import { AnimatePresence, motion } from 'framer-motion';
-import { useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, type AuthSessionResponse } from './api/client';
 import { soundEngine } from './audio/soundEngine';
 import { AuthScreen } from './components/AuthScreen';
-import { FrontPage, type ActiveModal } from './components/FrontPage';
-import { GameplayScreen } from './components/GameplayScreen';
-import { GameModals } from './components/Modals';
-import { ProfileModal } from './components/ProfileModal';
+import type { ActiveModal } from './components/FrontPage';
 import { xpRequiredForLevel } from './game/engine';
 import type {
   AvatarId,
@@ -17,6 +13,19 @@ import type {
 } from './game/types';
 import { ASSETS } from './theme/palette';
 
+const FrontPage = lazy(() =>
+  import('./components/FrontPage').then((m) => ({ default: m.FrontPage })),
+);
+const GameplayScreen = lazy(() =>
+  import('./components/GameplayScreen').then((m) => ({ default: m.GameplayScreen })),
+);
+const GameModals = lazy(() =>
+  import('./components/Modals').then((m) => ({ default: m.GameModals })),
+);
+const ProfileModal = lazy(() =>
+  import('./components/ProfileModal').then((m) => ({ default: m.ProfileModal })),
+);
+
 const SETTINGS_KEY = 'block_burst_settings_v1';
 
 const DEFAULT_SETTINGS: GameSettings = {
@@ -24,6 +33,16 @@ const DEFAULT_SETTINGS: GameSettings = {
   hapticsEnabled: true,
   ghostPreview: true,
 };
+
+interface PendingSyncBatch {
+  currentScore: number;
+  xpEarned: number;
+  coinsEarned: number;
+  linesClearedDelta: number;
+  hammersDelta: number;
+  refreshesDelta: number;
+  gameEnded: boolean;
+}
 
 function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
@@ -39,6 +58,22 @@ function loadSettings(): GameSettings {
   }
 }
 
+function ScreenFallback() {
+  return (
+    <div className="w-full h-full bg-[#070B1E] flex flex-col items-center justify-center gap-3">
+      <img
+        src="/assets/block_blue.webp"
+        alt=""
+        decoding="async"
+        className="w-12 h-12 animate-bounce"
+      />
+      <span className="font-display font-bold text-base text-[#80F2FC] tracking-wide">
+        LOADING...
+      </span>
+    </div>
+  );
+}
+
 export function App() {
   const [authChecking, setAuthChecking] = useState(true);
   const [user, setUser] = useState<UserAccount | null>(null);
@@ -50,10 +85,55 @@ export function App() {
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
 
+  const pendingSyncRef = useRef<PendingSyncBatch | null>(null);
+  const syncTimerRef = useRef<number | null>(null);
+  const syncInFlightRef = useRef(0);
+
   const showToast = useCallback((msg: string) => {
     setToastMsg(msg);
     window.setTimeout(() => setToastMsg((cur) => (cur === msg ? null : cur)), 2800);
   }, []);
+
+  const flushPendingSync = useCallback(async () => {
+    if (syncTimerRef.current !== null) {
+      window.clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+    const batch = pendingSyncRef.current;
+    if (!batch) return;
+    pendingSyncRef.current = null;
+    syncInFlightRef.current += 1;
+
+    try {
+      const res = await apiClient.syncGame(batch);
+      if (!pendingSyncRef.current && syncInFlightRef.current === 1) {
+        setProgress(res.playerData);
+        setTransactions(res.transactions || []);
+      }
+      if (res.newlyUnlockedAchievements.length > 0) {
+        showToast(
+          `Achievement: ${res.newlyUnlockedAchievements[0].title} (+${res.newlyUnlockedAchievements[0].rewardCoins} Coins)!`,
+        );
+      }
+    } catch {
+      // keep optimistic state if network is temporarily unavailable
+    } finally {
+      syncInFlightRef.current -= 1;
+    }
+  }, [showToast]);
+
+  useEffect(() => {
+    const onVisChange = () => {
+      if (document.visibilityState === 'hidden') {
+        void flushPendingSync();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisChange);
+      if (syncTimerRef.current !== null) window.clearTimeout(syncTimerRef.current);
+    };
+  }, [flushPendingSync]);
 
   useEffect(() => {
     soundEngine.setEnabled(settings.soundEnabled);
@@ -88,6 +168,7 @@ export function App() {
   }, []);
 
   const handleAuthenticated = useCallback((session: AuthSessionResponse) => {
+    pendingSyncRef.current = null;
     setUser(session.user);
     setProgress(session.playerData);
     setTransactions(session.transactions || []);
@@ -97,17 +178,19 @@ export function App() {
 
   const handleLogout = useCallback(async () => {
     soundEngine.playClick();
+    await flushPendingSync();
     try {
       await apiClient.logout();
     } catch {
       // clear local state regardless
     }
+    pendingSyncRef.current = null;
     setUser(null);
     setProgress(null);
     setTransactions([]);
     setActiveModal(null);
     setScreen('front');
-  }, []);
+  }, [flushPendingSync]);
 
   const handleUpdateSettings = useCallback((patch: Partial<GameSettings>) => {
     soundEngine.playClick();
@@ -191,6 +274,7 @@ export function App() {
 
   const handleResetProgress = useCallback(async () => {
     soundEngine.playClick();
+    pendingSyncRef.current = null;
     try {
       const res = await apiClient.resetProgress();
       setProgress(res.playerData);
@@ -225,7 +309,7 @@ export function App() {
         leveledUp = true;
       }
 
-      // Optimistic local UI update for instant 60 FPS responsiveness
+      // Immediate local UI update at 60 FPS
       setProgress((prev) =>
         prev
           ? {
@@ -243,33 +327,47 @@ export function App() {
           : prev,
       );
 
-      // Authoritative backend persistence
-      void apiClient
-        .syncGame({
-          currentScore: delta.score,
-          xpEarned: delta.xpEarned,
-          coinsEarned: delta.coinsEarned,
-          linesClearedDelta: delta.linesClearedDelta,
-          hammersDelta: delta.hammersDelta,
-          refreshesDelta: delta.refreshesDelta,
-          gameEnded: delta.gameEnded,
-        })
-        .then((res) => {
-          setProgress(res.playerData);
-          setTransactions(res.transactions || []);
-          if (res.newlyUnlockedAchievements.length > 0) {
-            showToast(
-              `Achievement: ${res.newlyUnlockedAchievements[0].title} (+${res.newlyUnlockedAchievements[0].rewardCoins} Coins)!`,
-            );
+      // Accumulate batch to avoid firing HTTPS requests on every single piece landing
+      const cur = pendingSyncRef.current;
+      pendingSyncRef.current = cur
+        ? {
+            currentScore: Math.max(cur.currentScore, delta.score),
+            xpEarned: cur.xpEarned + delta.xpEarned,
+            coinsEarned: cur.coinsEarned + delta.coinsEarned,
+            linesClearedDelta: cur.linesClearedDelta + (delta.linesClearedDelta ?? 0),
+            hammersDelta: cur.hammersDelta + (delta.hammersDelta ?? 0),
+            refreshesDelta: cur.refreshesDelta + (delta.refreshesDelta ?? 0),
+            gameEnded: cur.gameEnded || Boolean(delta.gameEnded),
           }
-        })
-        .catch(() => {
-          // keep optimistic progress if transient offline hiccup
-        });
+        : {
+            currentScore: delta.score,
+            xpEarned: delta.xpEarned,
+            coinsEarned: delta.coinsEarned,
+            linesClearedDelta: delta.linesClearedDelta ?? 0,
+            hammersDelta: delta.hammersDelta ?? 0,
+            refreshesDelta: delta.refreshesDelta ?? 0,
+            gameEnded: Boolean(delta.gameEnded),
+          };
+
+      const urgent =
+        leveledUp ||
+        Boolean(delta.gameEnded) ||
+        delta.coinsEarned > 0 ||
+        (delta.linesClearedDelta ?? 0) > 0 ||
+        (delta.hammersDelta ?? 0) !== 0 ||
+        (delta.refreshesDelta ?? 0) !== 0;
+
+      if (urgent) {
+        void flushPendingSync();
+      } else if (syncTimerRef.current === null) {
+        syncTimerRef.current = window.setTimeout(() => {
+          void flushPendingSync();
+        }, 4000);
+      }
 
       return { leveledUp, newLevel: lvl };
     },
-    [progress, showToast],
+    [progress, flushPendingSync],
   );
 
   if (authChecking) {
@@ -279,11 +377,13 @@ export function App() {
           src={ASSETS.bgFrontpage}
           alt=""
           aria-hidden="true"
+          decoding="async"
           className="absolute inset-0 w-full h-full object-cover opacity-50 pointer-events-none"
         />
         <img
           src="/assets/block_blue.webp"
           alt=""
+          decoding="async"
           className="relative z-10 w-14 h-14 animate-bounce"
         />
         <span className="relative z-10 font-display font-bold text-lg text-[#80F2FC] tracking-wide">
@@ -305,110 +405,96 @@ export function App() {
 
   return (
     <main className="relative w-full h-[100dvh] bg-[#070B1E] overflow-hidden">
-      <AnimatePresence mode="wait">
+      <Suspense fallback={<ScreenFallback />}>
         {screen === 'front' ? (
-          <motion.div
-            key="front"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0, scale: 0.97 }}
-            transition={{ duration: 0.25 }}
-            className="w-full h-full"
-          >
-            <FrontPage
-              user={user}
-              progress={progress}
-              dailyAvailable={dailyAvailable}
-              onPlay={() => {
-                soundEngine.playClick();
-                setScreen('play');
-              }}
-              onOpenModal={(modal) => {
-                soundEngine.playClick();
-                setActiveModal(modal);
-              }}
-            />
-          </motion.div>
+          <FrontPage
+            user={user}
+            progress={progress}
+            dailyAvailable={dailyAvailable}
+            onPlay={() => {
+              soundEngine.playClick();
+              setScreen('play');
+            }}
+            onOpenModal={(modal) => {
+              soundEngine.playClick();
+              setActiveModal(modal);
+            }}
+          />
         ) : (
-          <motion.div
-            key="play"
-            initial={{ opacity: 0, scale: 1.03 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.28 }}
-            className="w-full h-full"
-          >
-            <GameplayScreen
-              user={user}
-              settings={settings}
-              progress={progress}
-              onUpdateSettings={handleUpdateSettings}
-              onRecordProgress={handleRecordProgress}
-              onPurchaseConsumable={handleBuyConsumable}
-              onExitHome={() => setScreen('front')}
-              onOpenShop={() => {
-                soundEngine.playClick();
-                setActiveModal('shop');
-              }}
-              onOpenWallet={() => {
-                soundEngine.playClick();
-                setActiveModal('wallet');
-              }}
-              onOpenProfile={() => {
-                soundEngine.playClick();
-                setActiveModal('profile');
-              }}
-            />
-          </motion.div>
+          <GameplayScreen
+            user={user}
+            settings={settings}
+            progress={progress}
+            onUpdateSettings={handleUpdateSettings}
+            onRecordProgress={handleRecordProgress}
+            onPurchaseConsumable={handleBuyConsumable}
+            onExitHome={() => {
+              void flushPendingSync();
+              setScreen('front');
+            }}
+            onOpenShop={() => {
+              soundEngine.playClick();
+              setActiveModal('shop');
+            }}
+            onOpenWallet={() => {
+              soundEngine.playClick();
+              setActiveModal('wallet');
+            }}
+            onOpenProfile={() => {
+              soundEngine.playClick();
+              setActiveModal('profile');
+            }}
+          />
         )}
-      </AnimatePresence>
+      </Suspense>
 
-      <ProfileModal
-        open={activeModal === 'profile'}
-        user={user}
-        progress={progress}
-        transactions={transactions}
-        onClose={() => {
-          soundEngine.playClick();
-          setActiveModal(null);
-        }}
-        onSaveProfile={handleSaveProfile}
-        onLogout={handleLogout}
-        onOpenWallet={() => setActiveModal('wallet')}
-      />
-
-      <GameModals
-        activeModal={activeModal}
-        settings={settings}
-        progress={progress}
-        transactions={transactions}
-        dailyAvailable={dailyAvailable}
-        onClose={() => {
-          soundEngine.playClick();
-          setActiveModal(null);
-        }}
-        onUpdateSettings={handleUpdateSettings}
-        onClaimDaily={handleClaimDaily}
-        onBuyConsumable={handleBuyConsumable}
-        onBuyOrEquip={handleBuyOrEquip}
-        onTopupBundle={handleTopupBundle}
-        onResetProgress={handleResetProgress}
-        onLogout={handleLogout}
-      />
-
-      {/* Global Toast Notification */}
-      <AnimatePresence>
-        {toastMsg && (
-          <motion.div
-            initial={{ y: -24, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ y: -24, opacity: 0 }}
-            className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-[#131D3E]/95 border border-[#80F2FC]/60 text-xs font-extrabold text-white shadow-xl pointer-events-none"
-          >
-            {toastMsg}
-          </motion.div>
+      <Suspense fallback={null}>
+        {activeModal === 'profile' && (
+          <ProfileModal
+            open
+            user={user}
+            progress={progress}
+            transactions={transactions}
+            onClose={() => {
+              soundEngine.playClick();
+              setActiveModal(null);
+            }}
+            onSaveProfile={handleSaveProfile}
+            onLogout={handleLogout}
+            onOpenWallet={() => setActiveModal('wallet')}
+          />
         )}
-      </AnimatePresence>
+
+        {(activeModal === 'settings' ||
+          activeModal === 'daily' ||
+          activeModal === 'shop' ||
+          activeModal === 'wallet') && (
+          <GameModals
+            activeModal={activeModal}
+            settings={settings}
+            progress={progress}
+            transactions={transactions}
+            dailyAvailable={dailyAvailable}
+            onClose={() => {
+              soundEngine.playClick();
+              setActiveModal(null);
+            }}
+            onUpdateSettings={handleUpdateSettings}
+            onClaimDaily={handleClaimDaily}
+            onBuyConsumable={handleBuyConsumable}
+            onBuyOrEquip={handleBuyOrEquip}
+            onTopupBundle={handleTopupBundle}
+            onResetProgress={handleResetProgress}
+            onLogout={handleLogout}
+          />
+        )}
+      </Suspense>
+
+      {toastMsg && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-[60] px-4 py-2 rounded-full bg-[#131D3E]/95 border border-[#80F2FC]/60 text-xs font-extrabold text-white shadow-xl pointer-events-none animate-modal-pop">
+          {toastMsg}
+        </div>
+      )}
     </main>
   );
 }
