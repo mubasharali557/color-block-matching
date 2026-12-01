@@ -1141,230 +1141,328 @@ export function BevelArena({
   const isTopDanger = board[1].some((cell) => cell !== null);
 
   return (
-    <div className="relative w-full h-[100dvh] overflow-hidden flex flex-col items-center justify-between select-none bg-[#070B2A]">
-      {/* Nano Banana Royal Navy Arena Background */}
+    <div className="relative w-full h-[100dvh] overflow-hidden flex flex-col items-center justify-center select-none bg-[#04081A]">
+      {/* Dedicated Cyber-Arcade Arena Backdrop */}
       <img
         src={ASSETS.bgGameplay}
         alt=""
         aria-hidden="true"
         decoding="async"
-        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none opacity-85"
+        className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none opacity-95"
       />
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
           background:
-            'radial-gradient(circle at 50% 48%, rgba(8,14,52,0.22) 0%, rgba(4,7,26,0.72) 100%)',
+            'radial-gradient(circle at 50% 45%, rgba(6,16,42,0.16) 0%, rgba(2,5,16,0.74) 100%)',
+        }}
+      />
+      <div
+        className="absolute inset-x-0 top-0 h-28 pointer-events-none"
+        style={{
+          background:
+            'linear-gradient(180deg, rgba(34,211,238,0.1) 0%, transparent 100%)',
         }}
       />
 
-      {/* Desktop Top-Left Profile Pill */}
-      <div className="hidden md:flex fixed top-4 left-5 z-30 items-center">
-        <button
-          type="button"
-          onClick={onOpenProfile}
-          className="flex items-center gap-2 pr-3.5 pl-1.5 py-1 rounded-full bg-[#11184A]/92 border border-[#8AB4F8]/40 shadow-lg cursor-pointer transition-transform duration-150 hover:scale-105 hover:border-[#80F2FC]/75 active:scale-95"
-        >
-          <AvatarBadge avatarId={user.avatarId} sizeClass="w-8 h-8" />
-          <div className="text-left leading-tight">
-            <div className="text-xs font-extrabold text-white max-w-[120px] truncate">{user.name}</div>
-            <div className="text-[10px] font-bold text-[#80F2FC]">@{user.username}</div>
-          </div>
-        </button>
-      </div>
-
-      {/* Desktop Top-Right Wallet + Pause */}
-      <div className="hidden md:flex fixed top-4 right-5 z-30 items-center gap-2.5">
-        <button
-          type="button"
-          onClick={onOpenWallet}
-          className="flex items-center gap-1.5 px-3 py-2 rounded-2xl bg-[#11184A]/92 border border-[#FBCF38]/45 text-[#FBCF38] font-bold text-xs shadow-lg cursor-pointer transition-transform duration-150 hover:scale-105 hover:border-[#FBCF38]/75 active:scale-95"
-        >
-          <Coins className="w-4 h-4" />
-          <span>{progress.coins.toLocaleString()}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => {
-            soundEngine.playClick();
-            setPaused(true);
-          }}
-          aria-label="Pause game"
-          className="w-11 h-11 rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer hover:brightness-110 hover:scale-105 active:scale-90"
-        >
-          <Pause className="w-5 h-5 fill-current" />
-        </button>
-      </div>
-
-      {/* Responsive Centered Gameplay Column */}
-      <div className="relative z-10 w-full max-w-[440px] md:max-w-[460px] h-full flex flex-col items-center justify-between gap-1.5 sm:gap-2 px-2.5 sm:px-3 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] sm:py-3">
-        {/* Mobile-only Top Profile + Wallet + Pause Bar */}
-        <div className="w-full flex md:hidden items-center justify-between gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={onOpenProfile}
-            aria-label="Open Profile"
-            className="flex items-center gap-2 pr-2.5 pl-1 py-0.5 rounded-full bg-[#11184A]/92 border border-[#8AB4F8]/40 shadow cursor-pointer min-w-0 max-w-[54%] active:scale-95"
-          >
-            <AvatarBadge avatarId={user.avatarId} sizeClass="w-7 h-7 shrink-0" />
-            <div className="text-left leading-tight min-w-0">
-              <div className="text-[11px] font-extrabold text-white truncate">{user.name}</div>
-              <div className="text-[9px] font-bold text-[#80F2FC] truncate">@{user.username}</div>
-            </div>
-          </button>
-
-          <div className="flex items-center gap-1.5 shrink-0">
+      {/* Responsive Tactical Arcade Arena Cockpit */}
+      <div className="relative z-10 w-full max-w-[440px] md:max-w-[960px] h-full flex flex-col md:grid md:grid-cols-[224px_minmax(0,1fr)_224px] lg:grid-cols-[248px_minmax(0,1fr)_248px] md:items-stretch gap-1.5 sm:gap-2 md:gap-5 px-2.5 sm:px-4 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] md:py-4">
+        {/* DESKTOP LEFT WING: Hold Chamber, Stage Mission Score & Telemetry */}
+        <aside className="hidden md:flex flex-col justify-between gap-3 py-1 min-h-0">
+          <div className="flex flex-col gap-3">
+            {/* Hold Bay */}
             <button
               type="button"
-              onClick={onOpenWallet}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#11184A]/92 border border-[#FBCF38]/45 text-[#FBCF38] font-bold text-xs cursor-pointer shadow active:scale-95"
+              onClick={handleHoldPiece}
+              title="Hold / Swap active piece (C or Shift)"
+              className="w-full rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/35 p-3.5 shadow-[0_14px_30px_rgba(2,5,18,0.55)] hover:border-[#80F2FC]/75 transition cursor-pointer active:scale-[0.98] flex flex-col items-center gap-2"
             >
-              <Coins className="w-3.5 h-3.5" />
-              <span className="tabular-nums text-white">{progress.coins.toLocaleString()}</span>
-              <span className="w-3.5 h-3.5 rounded-full bg-[#20BF49] flex items-center justify-center text-white">
-                <Plus className="w-2.5 h-2.5 stroke-[3]" />
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundEngine.playClick();
-                setPaused(true);
-              }}
-              aria-label="Pause game"
-              className="w-9 h-9 rounded-xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-90"
-            >
-              <Pause className="w-4 h-4 fill-current" />
-            </button>
-          </div>
-        </div>
-
-        {/* Hold + Score / High Score + Next Strip */}
-        <header className="w-full flex items-center justify-between gap-2 shrink-0">
-          <button
-            type="button"
-            onClick={handleHoldPiece}
-            title="Hold / Swap active piece (C or Shift)"
-            className="w-[62px] sm:w-[70px] h-[50px] sm:h-[54px] rounded-xl bg-[#0D1348]/95 border border-[#4E69C8]/50 flex flex-col items-center justify-center gap-0.5 cursor-pointer hover:border-[#80F2FC]/80 active:scale-95 shrink-0 shadow"
-          >
-            <span className="text-[8px] font-black uppercase tracking-wider text-[#9BB4E8] flex items-center gap-0.5">
-              <Repeat2 className="w-2.5 h-2.5 text-[#80F2FC]" /> HOLD
-            </span>
-            <MiniPiecePreview piece={heldPiece} maxCellPx={9} />
-          </button>
-
-          <div className="flex-1 flex items-center justify-between px-2.5 sm:px-3.5 py-1.5 rounded-xl bg-[#0D1348]/90 border border-[#3E57B5]/45 shadow min-w-0">
-            <div className="flex flex-col leading-none">
-              <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#9BB4E8]">
-                SCORE
-              </span>
-              <span className="font-display font-bold text-base sm:text-xl text-white tabular-nums whitespace-nowrap">
-                {stageScore.toLocaleString()} / {stageCfg.targetScore.toLocaleString()}
-              </span>
-              {score > stageScore && (
-                <span className="text-[9px] font-bold text-[#8FA8E6] tabular-nums mt-0.5">
-                  Run: {score.toLocaleString()}
+              <div className="w-full flex items-center justify-between text-[10px] font-black uppercase tracking-widest text-[#9BB4E8]">
+                <span className="flex items-center gap-1 text-[#80F2FC]">
+                  <Repeat2 className="w-3.5 h-3.5" /> HOLD CHAMBER
                 </span>
-              )}
-            </div>
-
-            <div className="flex flex-col items-center leading-none">
-              <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#80F2FC]">
-                LINES
-              </span>
-              <span className="font-display font-bold text-base sm:text-lg text-[#80F2FC] tabular-nums">
-                {linesCount}
-              </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <div className="flex flex-col items-end leading-none">
-                <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#F9D43A]">
-                  BEST
-                </span>
-                <span className="font-display font-bold text-base sm:text-lg text-[#F9D43A] tabular-nums">
-                  {displayHighScore.toLocaleString()}
+                <span className="px-1.5 py-0.5 rounded bg-white/10 text-[9px] text-white/80">
+                  C / SHIFT
                 </span>
               </div>
-              <img
-                src={ASSETS.iconCrown}
-                alt="Best"
-                decoding="async"
-                className="w-5 h-5 sm:w-6 sm:h-6 object-contain"
+              <div className="w-full h-[76px] rounded-xl bg-[#050A21]/90 border border-white/10 flex items-center justify-center">
+                {heldPiece ? (
+                  <MiniPiecePreview piece={heldPiece} maxCellPx={16} />
+                ) : (
+                  <span className="text-[11px] font-bold text-[#6E86BF]">EMPTY</span>
+                )}
+              </div>
+            </button>
+
+            {/* Stage Mission & Live Score Card */}
+            <div className="rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/35 p-3.5 shadow-[0_14px_30px_rgba(2,5,18,0.55)] space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-2.5 py-0.5 rounded-full bg-[#15286B] border border-[#80F2FC]/55 text-[10px] font-black uppercase tracking-wider text-[#80F2FC]">
+                  STAGE {stage}
+                </span>
+                <span className="text-[11px] font-bold text-[#BFD2FF] truncate">
+                  {stageCfg.title}
+                </span>
+              </div>
+
+              <div className="rounded-xl bg-[#050A21]/90 border border-white/10 p-3 text-center">
+                <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9BB4E8]">
+                  STAGE SCORE TARGET
+                </div>
+                <div className="font-display font-bold text-2xl text-white tabular-nums mt-0.5">
+                  {stageScore.toLocaleString()}{' '}
+                  <span className="text-[#80F2FC]">/ {stageCfg.targetScore.toLocaleString()}</span>
+                </div>
+                <div className="mt-2 w-full h-2.5 rounded-full bg-[#0B1234] border border-white/15 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#34D399] via-[#80F2FC] to-[#FFD84D] transition-all duration-300"
+                    style={{ width: `${stageProgressPercent}%` }}
+                  />
+                </div>
+                <div className="mt-1 text-[10px] font-bold text-[#90B0E8]">
+                  {stageRemainingPoints > 0
+                    ? `${stageRemainingPoints.toLocaleString()} pts to unlock Stage ${stage + 1}`
+                    : 'Target reached!'}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5 text-center">
+                <div className="rounded-xl bg-[#0D1742]/80 border border-white/10 py-1.5 px-1">
+                  <div className="text-[9px] font-extrabold uppercase text-[#9BB4E8]">RUN</div>
+                  <div className="font-display font-bold text-sm text-white tabular-nums">
+                    {score.toLocaleString()}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#0D1742]/80 border border-white/10 py-1.5 px-1">
+                  <div className="text-[9px] font-extrabold uppercase text-[#80F2FC]">LINES</div>
+                  <div className="font-display font-bold text-sm text-[#80F2FC] tabular-nums">
+                    {linesCount}
+                  </div>
+                </div>
+                <div className="rounded-xl bg-[#0D1742]/80 border border-white/10 py-1.5 px-1">
+                  <div className="text-[9px] font-extrabold uppercase text-[#F9D43A]">BEST</div>
+                  <div className="font-display font-bold text-sm text-[#F9D43A] tabular-nums">
+                    {displayHighScore.toLocaleString()}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Level & Speed Telemetry + Shortcuts */}
+          <div className="rounded-2xl bg-[#091233]/88 backdrop-blur-md border border-white/15 p-3 shadow-lg space-y-2.5">
+            <div className="flex items-center justify-between text-[10px] font-black">
+              <span className="text-[#80F2FC]">LEVEL {progress.level}</span>
+              <span className="text-[#B7CCFA]">{speedMultiplier}× SPEED</span>
+            </div>
+            <div className="w-full h-2 rounded-full bg-[#050A21] border border-white/10 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#2E9BF5] via-[#22D3EE] to-[#F9D43A] transition-all duration-300"
+                style={{ width: `${xpPercent}%` }}
               />
             </div>
+            {combo > 1 ? (
+              <div className="text-center py-1 rounded-lg bg-[#F9D43A]/15 border border-[#F9D43A]/55 text-[10px] font-black text-[#F9D43A]">
+                COMBO STREAK &times;{combo}
+              </div>
+            ) : (
+              <div className="text-[10px] text-[#8EA6DF] font-semibold leading-snug text-center">
+                &larr; &rarr; Move &bull; &uarr; Rotate &bull; &darr; Soft &bull; Space Slam
+              </div>
+            )}
+          </div>
+        </aside>
+
+        {/* CENTER ARENA PLAYFIELD COLUMN */}
+        <div className="flex-1 min-h-0 md:h-full flex flex-col items-center justify-between gap-1.5 sm:gap-2 w-full">
+          {/* Mobile-only Top Profile + Wallet + Pause Bar */}
+          <div className="w-full flex md:hidden items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={onOpenProfile}
+              aria-label="Open Profile"
+              className="flex items-center gap-2 pr-2.5 pl-1 py-0.5 rounded-full bg-[#091233]/92 border border-[#38BDF8]/40 shadow cursor-pointer min-w-0 max-w-[54%] active:scale-95"
+            >
+              <AvatarBadge avatarId={user.avatarId} sizeClass="w-7 h-7 shrink-0" />
+              <div className="text-left leading-tight min-w-0">
+                <div className="text-[11px] font-extrabold text-white truncate">{user.name}</div>
+                <div className="text-[9px] font-bold text-[#80F2FC] truncate">@{user.username}</div>
+              </div>
+            </button>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              <button
+                type="button"
+                onClick={onOpenWallet}
+                className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#091233]/92 border border-[#FBCF38]/45 text-[#FBCF38] font-bold text-xs cursor-pointer shadow active:scale-95"
+              >
+                <Coins className="w-3.5 h-3.5" />
+                <span className="tabular-nums text-white">{progress.coins.toLocaleString()}</span>
+                <span className="w-3.5 h-3.5 rounded-full bg-[#20BF49] flex items-center justify-center text-white">
+                  <Plus className="w-2.5 h-2.5 stroke-[3]" />
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  setPaused(true);
+                }}
+                aria-label="Pause game"
+                className="w-9 h-9 rounded-xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-90"
+              >
+                <Pause className="w-4 h-4 fill-current" />
+              </button>
+            </div>
           </div>
 
-          <div className="w-[62px] sm:w-[70px] h-[50px] sm:h-[54px] rounded-xl bg-[#0D1348]/95 border border-[#F9D43A]/45 flex flex-col items-center justify-center gap-0.5 shrink-0 shadow">
-            <span className="text-[8px] font-black uppercase tracking-wider text-[#F9D43A]">
-              NEXT
-            </span>
-            <MiniPiecePreview piece={nextPiece} maxCellPx={9} />
-          </div>
-        </header>
+          {/* Mobile-only Hold + Score / Best + Next Strip */}
+          <header className="w-full flex md:hidden items-center justify-between gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleHoldPiece}
+              title="Hold / Swap active piece (C or Shift)"
+              className="w-[62px] sm:w-[70px] h-[50px] sm:h-[54px] rounded-xl bg-[#091233]/95 border border-[#38BDF8]/40 flex flex-col items-center justify-center gap-0.5 cursor-pointer hover:border-[#80F2FC]/80 active:scale-95 shrink-0 shadow"
+            >
+              <span className="text-[8px] font-black uppercase tracking-wider text-[#9BB4E8] flex items-center gap-0.5">
+                <Repeat2 className="w-2.5 h-2.5 text-[#80F2FC]" /> HOLD
+              </span>
+              <MiniPiecePreview piece={heldPiece} maxCellPx={9} />
+            </button>
 
-        {/* Stage Target Score Progress & Level Strip */}
-        <div className="w-full flex flex-col gap-1 px-0.5 shrink-0">
-          <div className="w-full flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 flex-1 min-w-0">
-              <span className="px-2 py-0.5 rounded-full bg-[#15246B]/95 border border-[#80F2FC]/55 text-[10px] font-extrabold text-[#80F2FC] shrink-0">
+            <div className="flex-1 flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-[#091233]/92 border border-[#38BDF8]/35 shadow min-w-0">
+              <div className="flex flex-col leading-none">
+                <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#9BB4E8]">
+                  SCORE
+                </span>
+                <span className="font-display font-bold text-base text-white tabular-nums whitespace-nowrap">
+                  {stageScore.toLocaleString()} / {stageCfg.targetScore.toLocaleString()}
+                </span>
+                {score > stageScore && (
+                  <span className="text-[9px] font-bold text-[#8FA8E6] tabular-nums mt-0.5">
+                    Run: {score.toLocaleString()}
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-col items-center leading-none">
+                <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#80F2FC]">
+                  LINES
+                </span>
+                <span className="font-display font-bold text-base text-[#80F2FC] tabular-nums">
+                  {linesCount}
+                </span>
+              </div>
+
+              <div className="flex items-center gap-1">
+                <div className="flex flex-col items-end leading-none">
+                  <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#F9D43A]">
+                    BEST
+                  </span>
+                  <span className="font-display font-bold text-base text-[#F9D43A] tabular-nums">
+                    {displayHighScore.toLocaleString()}
+                  </span>
+                </div>
+                <img
+                  src={ASSETS.iconCrown}
+                  alt="Best"
+                  decoding="async"
+                  className="w-5 h-5 object-contain"
+                />
+              </div>
+            </div>
+
+            <div className="w-[62px] sm:w-[70px] h-[50px] sm:h-[54px] rounded-xl bg-[#091233]/95 border border-[#F9D43A]/45 flex flex-col items-center justify-center gap-0.5 shrink-0 shadow">
+              <span className="text-[8px] font-black uppercase tracking-wider text-[#F9D43A]">
+                NEXT
+              </span>
+              <MiniPiecePreview piece={nextPiece} maxCellPx={9} />
+            </div>
+          </header>
+
+          {/* Mobile-only Stage Target Progress & Level Strip */}
+          <div className="w-full flex md:hidden flex-col gap-1 px-0.5 shrink-0">
+            <div className="w-full flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-1 min-w-0">
+                <span className="px-2 py-0.5 rounded-full bg-[#15246B]/95 border border-[#80F2FC]/55 text-[10px] font-extrabold text-[#80F2FC] shrink-0">
+                  STAGE {stage}
+                </span>
+                <div className="flex-1 min-w-[44px] h-2 rounded-full bg-[#0A0F3B] border border-white/15 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#34D399] via-[#80F2FC] to-[#FFD84D] transition-all duration-300"
+                    style={{ width: `${stageProgressPercent}%` }}
+                  />
+                </div>
+              </div>
+
+              <span
+                title={`${stageRemainingPoints.toLocaleString()} points needed to complete Stage ${stage}`}
+                className="px-2 py-0.5 rounded-full bg-[#F9D43A]/15 border border-[#F9D43A]/55 text-[10px] font-black text-[#FFD84D] flex items-center gap-1 tabular-nums shrink-0 whitespace-nowrap"
+              >
+                <Trophy className="w-2.5 h-2.5" /> Score: {stageScore.toLocaleString()} /{' '}
+                {stageCfg.targetScore.toLocaleString()}
+              </span>
+            </div>
+
+            <div className="w-full flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 flex-1">
+                <span className="px-2 py-0.5 rounded-full bg-[#131C5E]/95 border border-[#80F2FC]/35 text-[9.5px] font-extrabold text-[#80F2FC]">
+                  LVL {progress.level}
+                </span>
+                <div className="flex-1 h-1.5 rounded-full bg-[#0A0F3B] border border-white/10 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-gradient-to-r from-[#2E9BF5] via-[#22D3EE] to-[#F9D43A] transition-all duration-300"
+                    style={{ width: `${xpPercent}%` }}
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="px-2 py-0.5 rounded-full bg-[#131C5E]/90 border border-white/15 text-[9.5px] font-extrabold text-[#B7CCFA]">
+                  {speedMultiplier}× SPD
+                </span>
+                {hammerMode ? (
+                  <button
+                    type="button"
+                    onClick={() => setHammerMode(false)}
+                    className="px-2 py-0.5 rounded-full bg-amber-400 text-[#1B1200] text-[9.5px] font-black animate-pulse cursor-pointer"
+                  >
+                    TAP BLOCK (CANCEL)
+                  </button>
+                ) : combo > 1 ? (
+                  <span className="px-2 py-0.5 rounded-full bg-[#F9D43A]/20 border border-[#F9D43A]/60 text-[9.5px] font-black text-[#F9D43A]">
+                    STREAK &times;{combo}
+                  </span>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          {/* Desktop Top Arena Header Strip above Playfield */}
+          <div className="hidden md:flex items-center justify-between w-full max-w-[430px] px-3.5 py-2 rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/35 shadow-lg shrink-0">
+            <div className="flex items-center gap-2">
+              <span className="px-2.5 py-0.5 rounded-full bg-[#15286B] border border-[#80F2FC]/55 text-[10px] font-black text-[#80F2FC]">
                 STAGE {stage}
               </span>
-              <span className="hidden sm:inline text-[10px] font-bold text-[#BFD2FF] truncate">
-                {stageCfg.title}
-              </span>
-              <div className="flex-1 min-w-[44px] h-2 rounded-full bg-[#0A0F3B] border border-white/15 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#34D399] via-[#80F2FC] to-[#FFD84D] transition-all duration-300"
-                  style={{ width: `${stageProgressPercent}%` }}
-                />
-              </div>
+              <span className="text-xs font-bold text-[#BFD2FF]">{stageCfg.title}</span>
             </div>
 
-            <span
-              title={`${stageRemainingPoints.toLocaleString()} points needed to complete Stage ${stage}`}
-              className="px-2 py-0.5 rounded-full bg-[#F9D43A]/15 border border-[#F9D43A]/55 text-[10px] font-black text-[#FFD84D] flex items-center gap-1 tabular-nums shrink-0 whitespace-nowrap"
-            >
-              <Trophy className="w-2.5 h-2.5" /> Score: {stageScore.toLocaleString()} /{' '}
-              {stageCfg.targetScore.toLocaleString()}
-            </span>
+            {hammerMode ? (
+              <button
+                type="button"
+                onClick={() => setHammerMode(false)}
+                className="px-3 py-1 rounded-full bg-amber-400 text-[#1B1200] text-xs font-black animate-pulse cursor-pointer"
+              >
+                TAP BLOCK TO BLAST (CANCEL)
+              </button>
+            ) : (
+              <span className="flex items-center gap-1.5 text-xs font-extrabold text-[#FFD84D] tabular-nums">
+                <Trophy className="w-3.5 h-3.5" />
+                Score: {stageScore.toLocaleString()} / {stageCfg.targetScore.toLocaleString()}
+              </span>
+            )}
           </div>
-
-          <div className="w-full flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 flex-1">
-              <span className="px-2 py-0.5 rounded-full bg-[#131C5E]/95 border border-[#80F2FC]/35 text-[9.5px] font-extrabold text-[#80F2FC]">
-                LVL {progress.level}
-              </span>
-              <div className="flex-1 h-1.5 rounded-full bg-[#0A0F3B] border border-white/10 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-[#2E9BF5] via-[#22D3EE] to-[#F9D43A] transition-all duration-300"
-                  style={{ width: `${xpPercent}%` }}
-                />
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="px-2 py-0.5 rounded-full bg-[#131C5E]/90 border border-white/15 text-[9.5px] font-extrabold text-[#B7CCFA]">
-                {speedMultiplier}× SPD
-              </span>
-              {hammerMode ? (
-                <button
-                  type="button"
-                  onClick={() => setHammerMode(false)}
-                  className="px-2 py-0.5 rounded-full bg-amber-400 text-[#1B1200] text-[9.5px] font-black animate-pulse cursor-pointer"
-                >
-                  TAP BLOCK (CANCEL)
-                </button>
-              ) : combo > 1 ? (
-                <span className="px-2 py-0.5 rounded-full bg-[#F9D43A]/20 border border-[#F9D43A]/60 text-[9.5px] font-black text-[#F9D43A]">
-                  STREAK ×{combo}
-                </span>
-              ) : null}
-            </div>
-          </div>
-        </div>
 
         {/* 8x12 Midnight Navy Chiseled Bevel Playfield */}
         <div className="flex-1 min-h-0 w-full flex items-center justify-center [container-type:size]">
@@ -1552,8 +1650,8 @@ export function BevelArena({
           </div>
         </div>
 
-        {/* Ergonomic Controls + Boosters */}
-        <div className="w-full flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Mobile-only Ergonomic Controls + Boosters */}
+        <div className="w-full flex md:hidden items-center gap-1.5 sm:gap-2 shrink-0">
           <div className="flex-1 grid grid-cols-5 gap-1.5 sm:gap-2">
             <button
               type="button"
@@ -1624,7 +1722,7 @@ export function BevelArena({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5 md:fixed md:bottom-5 md:right-6 shrink-0 z-30">
+          <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleHammerToggle}
@@ -1660,6 +1758,142 @@ export function BevelArena({
             </button>
           </div>
         </div>
+        </div>
+
+        {/* DESKTOP RIGHT WING: Player Pod, Next Queue & Tactical Boosters */}
+        <aside className="hidden md:flex flex-col justify-between gap-3 py-1 min-h-0">
+          <div className="flex flex-col gap-3">
+            {/* Integrated Player + Wallet + Audio/Pause Pod */}
+            <div className="rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/35 p-3 shadow-[0_14px_30px_rgba(2,5,18,0.55)] space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={onOpenProfile}
+                  className="flex items-center gap-2 min-w-0 text-left cursor-pointer hover:opacity-90"
+                >
+                  <AvatarBadge avatarId={user.avatarId} sizeClass="w-8 h-8 shrink-0" />
+                  <div className="min-w-0 leading-tight">
+                    <div className="text-xs font-extrabold text-white truncate">{user.name}</div>
+                    <div className="text-[10px] font-bold text-[#80F2FC] truncate">
+                      @{user.username}
+                    </div>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={onOpenWallet}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#0E1A48] border border-[#FBCF38]/50 text-[#FBCF38] text-xs font-extrabold cursor-pointer hover:border-[#FBCF38] shrink-0"
+                >
+                  <Coins className="w-3.5 h-3.5" />
+                  <span className="text-white tabular-nums">{progress.coins.toLocaleString()}</span>
+                </button>
+              </div>
+
+              <div className="grid grid-cols-3 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
+                  aria-label="Toggle Sound"
+                  className="py-1.5 rounded-xl slate-btn-bevel text-[10px] font-bold text-white flex items-center justify-center gap-1 cursor-pointer hover:brightness-110"
+                >
+                  {settings.soundEnabled ? (
+                    <Volume2 className="w-3.5 h-3.5 text-[#80F2FC]" />
+                  ) : (
+                    <VolumeX className="w-3.5 h-3.5 text-slate-400" />
+                  )}
+                  Sound
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setPaused(true);
+                  }}
+                  className="py-1.5 rounded-xl slate-btn-bevel text-[10px] font-bold text-white flex items-center justify-center gap-1 cursor-pointer hover:brightness-110"
+                >
+                  <Pause className="w-3.5 h-3.5 fill-current text-[#F9D43A]" /> Pause
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    onExitHome();
+                  }}
+                  className="py-1.5 rounded-xl slate-btn-bevel text-[10px] font-bold text-white flex items-center justify-center gap-1 cursor-pointer hover:brightness-110"
+                >
+                  <Home className="w-3.5 h-3.5 text-[#8CF7A6]" /> Lobby
+                </button>
+              </div>
+            </div>
+
+            {/* Next Piece Queue Chamber */}
+            <div className="rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#F9D43A]/40 p-3.5 shadow-[0_14px_30px_rgba(2,5,18,0.55)] flex flex-col items-center gap-2">
+              <div className="w-full flex items-center justify-between text-[10px] font-black uppercase tracking-widest">
+                <span className="text-[#F9D43A]">NEXT QUEUE</span>
+                <span className="text-[#9BB4E8]">INCOMING</span>
+              </div>
+              <div className="w-full h-[92px] rounded-xl bg-[#050A21]/90 border border-white/10 flex items-center justify-center">
+                <MiniPiecePreview piece={nextPiece} maxCellPx={18} />
+              </div>
+            </div>
+          </div>
+
+          {/* Tactical Boosters Panel */}
+          <div className="rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/35 p-3.5 shadow-[0_14px_30px_rgba(2,5,18,0.55)] space-y-2.5">
+            <div className="text-[10px] font-black uppercase tracking-widest text-[#9BB4E8]">
+              ARENA BOOSTERS
+            </div>
+
+            <button
+              type="button"
+              onClick={handleHammerToggle}
+              className={`w-full px-3 py-2.5 rounded-xl slate-btn-bevel flex items-center justify-between gap-2 cursor-pointer active:scale-[0.98] ${
+                hammerMode ? 'ring-2 ring-[#F9D43A] brightness-125' : 'hover:brightness-110'
+              }`}
+            >
+              <span className="flex items-center gap-2">
+                <HammerIcon />
+                <span className="text-left leading-tight">
+                  <span className="block text-xs font-extrabold text-white">Blast Hammer</span>
+                  <span className="block text-[9.5px] text-[#9DC1FF]">Clear 3&times;3 grid area</span>
+                </span>
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[10px] font-black text-white ${
+                  progress.hammers > 0 ? 'bg-[#2E9BF5]' : 'bg-[#2AC948]'
+                }`}
+              >
+                {progress.hammers > 0 ? progress.hammers : '100c'}
+              </span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleSwapNextPiece}
+              className="w-full px-3 py-2.5 rounded-xl slate-btn-bevel flex items-center justify-between gap-2 cursor-pointer hover:brightness-110 active:scale-[0.98]"
+            >
+              <span className="flex items-center gap-2">
+                <span className="w-8 h-8 rounded-lg bg-[#0D1A48] border border-white/15 flex items-center justify-center">
+                  <RefreshCw className="w-4 h-4 text-[#80F2FC] stroke-[2.5]" />
+                </span>
+                <span className="text-left leading-tight">
+                  <span className="block text-xs font-extrabold text-white">Swap Next</span>
+                  <span className="block text-[9.5px] text-[#9DC1FF]">Cycle upcoming block</span>
+                </span>
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-[#2E9BF5] text-[10px] font-black text-white">
+                {freeSwapLeft > 0
+                  ? `${freeSwapLeft} FREE`
+                  : progress.refreshes > 0
+                    ? progress.refreshes
+                    : '40c'}
+              </span>
+            </button>
+          </div>
+        </aside>
       </div>
 
       {/* Pause Modal */}

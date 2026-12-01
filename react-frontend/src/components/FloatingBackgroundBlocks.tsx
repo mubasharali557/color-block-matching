@@ -80,7 +80,7 @@ const FLOATING_CLUSTERS: ClusterSpec[] = [
 
 export function FloatingBackgroundBlocks() {
   return (
-    <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[660px] overflow-hidden pointer-events-none z-10">
+    <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-full max-w-[940px] overflow-hidden pointer-events-none z-10">
       {FLOATING_CLUSTERS.map((cluster) => {
         const meta = BLOCK_META[cluster.color];
         const maxR = Math.max(...cluster.cells.map(([r]) => r)) + 1;

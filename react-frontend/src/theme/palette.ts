@@ -111,7 +111,7 @@ export const BLOCK_COLORS: BlockColor[] = [
 
 export const ASSETS = {
   bgFrontpage: '/assets/bg_frontpage.webp',
-  bgGameplay: '/assets/bg_frontpage.webp',
+  bgGameplay: '/assets/bg_arena.webp',
   btnPlay: '/assets/btn_play.webp',
   iconCrown: '/assets/icon_crown.webp',
   iconStar: '/assets/icon_star.webp',
