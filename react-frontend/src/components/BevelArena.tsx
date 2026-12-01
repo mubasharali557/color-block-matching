@@ -1318,9 +1318,9 @@ export function BevelArena({
                 <div className="text-[10px] font-extrabold uppercase tracking-wider text-[#9BB4E8]">
                   STAGE SCORE TARGET
                 </div>
-                <div className="font-display font-bold text-2xl text-white tabular-nums mt-0.5">
+                <div className="font-display font-bold text-lg lg:text-xl text-white tabular-nums mt-0.5">
                   {stageScore.toLocaleString()}{' '}
-                  <span className="text-[#80F2FC]">/ {stageCfg.targetScore.toLocaleString()}</span>
+                  <span className="text-[#FFD84D]">/ {stageCfg.targetScore.toLocaleString()}</span>
                 </div>
                 <div className="mt-2 w-full h-2.5 rounded-full bg-[#0B1234] border border-white/15 overflow-hidden">
                   <div
@@ -1472,11 +1472,12 @@ export function BevelArena({
 
             <div className="flex-1 flex items-center justify-between px-2.5 py-1 rounded-xl bg-[#091233]/92 border border-[#38BDF8]/35 shadow min-w-0">
               <div className="flex flex-col leading-none">
-                <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#9BB4E8]">
-                  SCORE
+                <span className="text-[8.5px] font-extrabold uppercase tracking-wider text-[#9BB4E8]">
+                  SCORE / TARGET
                 </span>
-                <span className="font-display font-bold text-base text-white tabular-nums whitespace-nowrap">
-                  {stageScore.toLocaleString()} / {stageCfg.targetScore.toLocaleString()}
+                <span className="font-display font-bold text-sm sm:text-base text-white tabular-nums whitespace-nowrap">
+                  {stageScore.toLocaleString()}{' '}
+                  <span className="text-[#FFD84D]">/ {stageCfg.targetScore.toLocaleString()}</span>
                 </span>
                 {score > stageScore && (
                   <span className="text-[9px] font-bold text-[#8FA8E6] tabular-nums mt-0.5">
@@ -1489,7 +1490,7 @@ export function BevelArena({
                 <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#80F2FC]">
                   LINES
                 </span>
-                <span className="font-display font-bold text-base text-[#80F2FC] tabular-nums">
+                <span className="font-display font-bold text-sm sm:text-base text-[#80F2FC] tabular-nums">
                   {linesCount}
                 </span>
               </div>
@@ -1499,7 +1500,7 @@ export function BevelArena({
                   <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#F9D43A]">
                     BEST
                   </span>
-                  <span className="font-display font-bold text-base text-[#F9D43A] tabular-nums">
+                  <span className="font-display font-bold text-sm sm:text-base text-[#F9D43A] tabular-nums">
                     {displayHighScore.toLocaleString()}
                   </span>
                 </div>

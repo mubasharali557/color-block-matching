@@ -80,7 +80,7 @@ assert.equal(cleared.nextBoard[overhangRow + 2][0], 'blue');
 assert.equal(cleared.nextBoard[overhangRow][0], null);
 assert.equal(cleared.rowDropOffsets[overhangRow + 2], 2);
 
-// Single complete line awards 150 points (matching Score: 150 / 500 progression)
+// Single complete line awards 150 points
 const singleRowBoard = createEmptyBoard();
 for (let c = 0; c < BOARD_COLS; c++) singleRowBoard[BOARD_ROWS - 1][c] = 'red';
 const singleCleared = clearFullRowsAndCollapse(singleRowBoard, [BOARD_ROWS - 1], 1, 0);
@@ -119,17 +119,21 @@ const blast = applyBlastHammer(blastBoard, bottomRow, 5);
 assert.equal(blast.smashedCells.length, 3);
 assert.equal(findFullRows(blast.nextBoard).length, 0);
 
-// 8. Stage progression, gradual target scores, and next-stage speed scaling
+// 8. Stage progression (+1,000 points per stage), completion boundary, and speed scaling
 const s1 = getStageConfig(1);
 const s2 = getStageConfig(2);
 const s3 = getStageConfig(3);
+const s10 = getStageConfig(10);
 assert.equal(s1.stage, 1);
-assert.equal(s1.targetScore, 450);
-assert.ok(s2.targetScore > s1.targetScore);
-assert.ok(s3.targetScore > s2.targetScore);
+assert.equal(s1.targetScore, 1000);
+assert.equal(s2.targetScore, 2000);
+assert.equal(s3.targetScore, 3000);
+assert.equal(s10.targetScore, 10000);
 assert.equal(isStageCompleted(1, 150), false);
-assert.equal(isStageCompleted(1, 449), false);
-assert.equal(isStageCompleted(1, 450), true);
+assert.equal(isStageCompleted(1, 999), false);
+assert.equal(isStageCompleted(1, 1000), true);
+assert.equal(isStageCompleted(2, 1999), false);
+assert.equal(isStageCompleted(2, 2000), true);
 assert.ok(getFallSpeedForLevel(1, 3) > getFallSpeedForLevel(1, 1));
 
 console.log('ALL_NEW_BEVEL_TETROMINO_ENGINE_TESTS_PASSED');

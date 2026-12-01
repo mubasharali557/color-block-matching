@@ -79,14 +79,13 @@ const STAGE_TITLES = [
   'Cosmic Grid',
 ];
 
-const STAGE_TARGET_SCORES = [450, 750, 1150, 1600, 2150, 2800, 3550];
+export const STAGE_SCORE_STEP = 1000;
 const STAGE_COIN_REWARDS = [35, 50, 70, 90, 115, 140, 170];
 
 export function getStageConfig(stage: number): StageConfig {
   const s = Math.max(1, Math.floor(stage));
   const title = STAGE_TITLES[s - 1] ?? `Prism Master ${s}`;
-  const targetScore =
-    STAGE_TARGET_SCORES[s - 1] ?? 3550 + (s - STAGE_TARGET_SCORES.length) * 800;
+  const targetScore = s * STAGE_SCORE_STEP;
   const winCoinsReward =
     STAGE_COIN_REWARDS[s - 1] ?? 170 + (s - STAGE_COIN_REWARDS.length) * 25;
   return {
