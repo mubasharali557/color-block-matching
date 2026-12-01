@@ -508,7 +508,6 @@ export function App() {
             settings={settings}
             progress={progress}
             initialStage={stageState.selectedStage}
-            unlockedStage={stageState.unlockedStage}
             onStageUnlocked={handleStageUnlocked}
             onUpdateSettings={handleUpdateSettings}
             onRecordProgress={handleRecordProgress}

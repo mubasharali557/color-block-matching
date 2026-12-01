@@ -330,26 +330,45 @@ interface SimState {
   lockResets: number;
 }
 
-interface StageWinSummary {
-  stage: number;
-  title: string;
-  stageScore: number;
-  targetScore: number;
-  coinsEarned: number;
-  totalScore: number;
-  nextStage: number;
-  nextTitle: string;
-  nextTargetScore: number;
-  linesInStage: number;
-  isNewUnlock: boolean;
-}
+const WIN_CELEBRATION_WAVES: Array<Array<{ row: number; col: number; color: BlockColor }>> = [
+  [
+    { row: 5, col: 3, color: 'yellow' },
+    { row: 5, col: 4, color: 'blue' },
+    { row: 6, col: 3, color: 'green' },
+    { row: 6, col: 4, color: 'purple' },
+    { row: 4, col: 2, color: 'orange' },
+    { row: 4, col: 5, color: 'red' },
+    { row: 7, col: 2, color: 'blue' },
+    { row: 7, col: 5, color: 'yellow' },
+  ],
+  [
+    { row: 2, col: 1, color: 'yellow' },
+    { row: 2, col: 6, color: 'blue' },
+    { row: 3, col: 3, color: 'green' },
+    { row: 3, col: 4, color: 'purple' },
+    { row: 8, col: 3, color: 'orange' },
+    { row: 8, col: 4, color: 'red' },
+    { row: 9, col: 1, color: 'yellow' },
+    { row: 9, col: 6, color: 'blue' },
+  ],
+];
+
+const WIN_SPARKLES = [
+  { left: '18%', top: '24%', size: 22, color: '#FFD84D', delay: '40ms' },
+  { left: '80%', top: '22%', size: 20, color: '#80F2FC', delay: '120ms' },
+  { left: '14%', top: '52%', size: 18, color: '#8CF7A6', delay: '220ms' },
+  { left: '85%', top: '48%', size: 22, color: '#FFD84D', delay: '180ms' },
+  { left: '24%', top: '76%', size: 20, color: '#80F2FC', delay: '280ms' },
+  { left: '76%', top: '78%', size: 24, color: '#F9D43A', delay: '90ms' },
+  { left: '50%', top: '18%', size: 24, color: '#FFFFFF', delay: '160ms' },
+  { left: '50%', top: '82%', size: 20, color: '#8CF7A6', delay: '260ms' },
+] as const;
 
 interface BevelArenaProps {
   user: UserAccount;
   settings: GameSettings;
   progress: PlayerProgress;
   initialStage?: number;
-  unlockedStage?: number;
   onStageUnlocked?: (nextUnlockedStage: number) => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
   onRecordProgress: (delta: {
@@ -373,7 +392,6 @@ export function BevelArena({
   settings,
   progress,
   initialStage = 1,
-  unlockedStage = 1,
   onStageUnlocked,
   onUpdateSettings,
   onRecordProgress,
@@ -410,7 +428,7 @@ export function BevelArena({
   const [stageScore, setStageScore] = useState(0);
   const [linesCount, setLinesCount] = useState(0);
   const [stage, setStage] = useState(() => Math.max(1, initialStage));
-  const [stageWin, setStageWin] = useState<StageWinSummary | null>(null);
+  const [winCelebrate, setWinCelebrate] = useState(false);
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [freeSwapLeft, setFreeSwapLeft] = useState(2);
@@ -436,14 +454,12 @@ export function BevelArena({
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const fallingNodeRef = useRef<HTMLDivElement | null>(null);
-  const unlockedStageRef = useRef(unlockedStage);
   const onStageUnlockedRef = useRef(onStageUnlocked);
   const speedMultiplierRef = useRef<SpeedMultiplier>(selectedSpeed);
   useEffect(() => {
-    unlockedStageRef.current = unlockedStage;
     onStageUnlockedRef.current = onStageUnlocked;
     speedMultiplierRef.current = selectedSpeed;
-  }, [unlockedStage, onStageUnlocked, selectedSpeed]);
+  }, [onStageUnlocked, selectedSpeed]);
   const timersRef = useRef<number[]>([]);
   const repeatTimerRef = useRef<number | null>(null);
   const swipeStateRef = useRef<{
@@ -544,14 +560,17 @@ export function BevelArena({
       if (leveledUp) {
         soundEngine.playLevelUp();
         simRef.current.level = newLevel;
-        setLevelBanner(newLevel);
-        scheduleTimer(() => setLevelBanner(null), 2000);
+        if (!simRef.current.isStageWon) {
+          setLevelBanner(newLevel);
+          scheduleTimer(() => setLevelBanner(null), 2000);
+        }
       }
     },
     [progress.highScore, onRecordProgress, scheduleTimer],
   );
 
   const triggerGameOver = useCallback(() => {
+    if (simRef.current.isStageWon) return;
     clearAllTimers();
     const sim = simRef.current;
     sim.active = null;
@@ -573,6 +592,7 @@ export function BevelArena({
 
   const spawnPieceFromNext = useCallback(
     (targetBoard: BoardGrid) => {
+      if (simRef.current.isStageWon) return;
       if (hasStackReachedTop(targetBoard)) {
         triggerGameOver();
         return;
@@ -604,6 +624,58 @@ export function BevelArena({
       setActivePiece(spawned);
     },
     [triggerGameOver],
+  );
+
+  const advanceToNextStage = useCallback(
+    (nextStageNum: number) => {
+      clearAllTimers();
+      const freshBoard = createEmptyBoard();
+      const first = drawNextFromBag(createShuffledBag());
+      const second = drawNextFromBag(first.nextBag);
+      const col = findSpawnCol(freshBoard, first.piece);
+      const spawned = col >= 0 ? { piece: first.piece, row: 0, col, subRow: 0 } : null;
+
+      const prevSim = simRef.current;
+      simRef.current = {
+        board: freshBoard,
+        bag: second.nextBag,
+        nextPiece: second.piece,
+        heldPiece: null,
+        usedHoldThisTurn: false,
+        active: spawned,
+        score: prevSim.score,
+        stageScore: 0,
+        lines: prevSim.lines,
+        stage: nextStageNum,
+        stageLines: 0,
+        isStageWon: false,
+        combo: 0,
+        maxCombo: prevSim.maxCombo,
+        level: prevSim.level,
+        isResolving: false,
+        softDropping: false,
+        lockElapsed: 0,
+        lockResets: 0,
+      };
+
+      setBoard(freshBoard);
+      setNextPiece(second.piece);
+      setHeldPiece(null);
+      setActivePiece(spawned);
+      setCombo(0);
+      setStage(nextStageNum);
+      setStageScore(0);
+      setWinCelebrate(false);
+      setFreeSwapLeft(2);
+      setPaused(false);
+      setGameOver(false);
+      setHammerMode(false);
+      setLockedRowSet(new Set());
+      setRowDropOffsets({});
+      setLandedPulseKeys(new Set());
+      setSoftDropActive(false);
+    },
+    [clearAllTimers],
   );
 
   const lockActivePieceAt = useCallback(
@@ -673,17 +745,19 @@ export function BevelArena({
           setCollapseGen((g) => g + 1);
           setBoard(cleared.nextBoard);
 
-          const clearTitle =
-            cleared.clearedRowCount >= 4
-              ? 'PRISM QUAD!'
-              : cleared.clearedRowCount === 3
-                ? 'TRIPLE!'
-                : cleared.clearedRowCount === 2
-                  ? 'DOUBLE!'
-                  : cleared.nextCombo > 1
-                    ? `COMBO ×${cleared.nextCombo}!`
-                    : 'LINE CLEAR!';
-          pushCallout(`+${cleared.pointsEarned}`, '#F9D43A', clearTitle);
+          if (!completedStageNow) {
+            const clearTitle =
+              cleared.clearedRowCount >= 4
+                ? 'PRISM QUAD!'
+                : cleared.clearedRowCount === 3
+                  ? 'TRIPLE!'
+                  : cleared.clearedRowCount === 2
+                    ? 'DOUBLE!'
+                    : cleared.nextCombo > 1
+                      ? `COMBO ×${cleared.nextCombo}!`
+                      : 'LINE CLEAR!';
+            pushCallout(`+${cleared.pointsEarned}`, '#F9D43A', clearTitle);
+          }
 
           syncStats(
             totalScore,
@@ -693,31 +767,23 @@ export function BevelArena({
           );
 
           if (completedStageNow) {
-            onStageUnlockedRef.current?.(sim.stage + 1);
-            pushCallout('YOU WIN!', '#FFD84D', 'STAGE COMPLETED!');
-            const nextCfg = getStageConfig(sim.stage + 1);
-            const summary: StageWinSummary = {
-              stage: sim.stage,
-              title: stageCfg.title,
-              stageScore: nextStageScore,
-              targetScore: stageCfg.targetScore,
-              coinsEarned: stageCfg.winCoinsReward,
-              totalScore,
-              nextStage: nextCfg.stage,
-              nextTitle: nextCfg.title,
-              nextTargetScore: nextCfg.targetScore,
-              linesInStage: nextStageLines,
-              isNewUnlock: sim.stage + 1 > unlockedStageRef.current,
-            };
+            const nextStageNum = sim.stage + 1;
+            onStageUnlockedRef.current?.(nextStageNum);
             scheduleTimer(() => {
               setRowDropOffsets({});
               setLockedRowSet(new Set());
               setSoftDropActive(false);
               setActivePiece(null);
-              sim.isResolving = false;
               soundEngine.playReward();
-              setStageWin(summary);
-            }, 320);
+              setWinCelebrate(true);
+              setBurst({ id: `win_wave1_${Date.now()}`, cells: WIN_CELEBRATION_WAVES[0] });
+              scheduleTimer(() => {
+                setBurst({ id: `win_wave2_${Date.now()}`, cells: WIN_CELEBRATION_WAVES[1] });
+              }, 320);
+              scheduleTimer(() => {
+                advanceToNextStage(nextStageNum);
+              }, 1350);
+            }, 260);
           } else {
             scheduleTimer(() => {
               setRowDropOffsets({});
@@ -732,7 +798,7 @@ export function BevelArena({
         spawnPieceFromNext(locked.nextBoard);
       }
     },
-    [pushCallout, scheduleTimer, spawnPieceFromNext, syncStats, triggerShake],
+    [advanceToNextStage, pushCallout, scheduleTimer, spawnPieceFromNext, syncStats, triggerShake],
   );
 
   const moveHorizontal = useCallback(
@@ -862,67 +928,9 @@ export function BevelArena({
     setSoftDropActive(enabled);
   }, []);
 
-  const handleNextStage = useCallback(() => {
-    clearAllTimers();
-    soundEngine.playClick();
-    const nextStageNum = stageWin ? stageWin.nextStage : simRef.current.stage + 1;
-    const freshBoard = createEmptyBoard();
-    const first = drawNextFromBag(createShuffledBag());
-    const second = drawNextFromBag(first.nextBag);
-    const col = findSpawnCol(freshBoard, first.piece);
-    const spawned = col >= 0 ? { piece: first.piece, row: 0, col, subRow: 0 } : null;
-
-    const prevSim = simRef.current;
-    simRef.current = {
-      board: freshBoard,
-      bag: second.nextBag,
-      nextPiece: second.piece,
-      heldPiece: null,
-      usedHoldThisTurn: false,
-      active: spawned,
-      score: prevSim.score,
-      stageScore: 0,
-      lines: prevSim.lines,
-      stage: nextStageNum,
-      stageLines: 0,
-      isStageWon: false,
-      combo: 0,
-      maxCombo: prevSim.maxCombo,
-      level: prevSim.level,
-      isResolving: false,
-      softDropping: false,
-      lockElapsed: 0,
-      lockResets: 0,
-    };
-
-    setBoard(freshBoard);
-    setNextPiece(second.piece);
-    setHeldPiece(null);
-    setActivePiece(spawned);
-    setCombo(0);
-    setStage(nextStageNum);
-    setStageScore(0);
-    setStageWin(null);
-    setFreeSwapLeft(2);
-    setPaused(false);
-    setGameOver(false);
-    setHammerMode(false);
-    setLockedRowSet(new Set());
-    setRowDropOffsets({});
-    setLandedPulseKeys(new Set());
-    setSoftDropActive(false);
-
-    const nextCfg = getStageConfig(nextStageNum);
-    pushCallout(
-      `STAGE ${nextStageNum}`,
-      '#80F2FC',
-      `TARGET: ${nextCfg.targetScore.toLocaleString()} PTS`,
-    );
-  }, [clearAllTimers, pushCallout, stageWin]);
-
   // 60 FPS GPU-composited falling loop
   useEffect(() => {
-    if (paused || gameOver || hammerMode || stageWin !== null) return;
+    if (paused || gameOver || hammerMode || winCelebrate) return;
     let rafId = 0;
     let lastTime = performance.now();
 
@@ -991,18 +999,12 @@ export function BevelArena({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [paused, gameOver, hammerMode, stageWin, lockActivePieceAt]);
+  }, [paused, gameOver, hammerMode, winCelebrate, lockActivePieceAt]);
 
   // Desktop Keyboard Controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (stageWin) {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          handleNextStage();
-        }
-        return;
-      }
+      if (winCelebrate) return;
       if (e.key === 'Escape' && speedMenuOpen) {
         setSpeedMenuOpen(false);
         return;
@@ -1053,9 +1055,8 @@ export function BevelArena({
     paused,
     gameOver,
     hammerMode,
-    stageWin,
+    winCelebrate,
     speedMenuOpen,
-    handleNextStage,
     moveHorizontal,
     rotateActive,
     hardDrop,
@@ -1154,7 +1155,7 @@ export function BevelArena({
     setStageScore(0);
     setLinesCount(0);
     setStage(resetStage);
-    setStageWin(null);
+    setWinCelebrate(false);
     setCombo(0);
     setMaxCombo(0);
     setFreeSwapLeft(2);
@@ -1169,7 +1170,7 @@ export function BevelArena({
   };
 
   const handleHammerCellClick = (row: number, col: number) => {
-    if (!hammerMode || paused || gameOver || stageWin !== null) return;
+    if (!hammerMode || paused || gameOver || winCelebrate) return;
     const smashed = applyBlastHammer(simRef.current.board, row, col);
     if (smashed.smashedCells.length === 0) return;
 
@@ -1207,7 +1208,7 @@ export function BevelArena({
   };
 
   const handleSwapNextPiece = async () => {
-    if (paused || gameOver || stageWin !== null || simRef.current.isResolving) return;
+    if (paused || gameOver || winCelebrate || simRef.current.isResolving) return;
     soundEngine.playClick();
 
     if (freeSwapLeft > 0) {
@@ -1274,9 +1275,9 @@ export function BevelArena({
       />
 
       {/* Responsive Tactical Arcade Arena Cockpit */}
-      <div className="relative z-10 w-full max-w-[440px] md:max-w-[960px] h-full flex flex-col md:grid md:grid-cols-[224px_minmax(0,1fr)_224px] lg:grid-cols-[248px_minmax(0,1fr)_248px] md:items-stretch gap-1.5 sm:gap-2 md:gap-5 px-2.5 sm:px-4 pt-2 pb-[max(10px,env(safe-area-inset-bottom))] md:py-4">
+      <div className="relative z-10 w-full max-w-[490px] md:max-w-[1080px] lg:max-w-[1160px] xl:max-w-[1220px] h-full flex flex-col md:grid md:grid-cols-[206px_minmax(0,1fr)_206px] lg:grid-cols-[228px_minmax(0,1fr)_228px] xl:grid-cols-[240px_minmax(0,1fr)_240px] md:items-stretch gap-1 sm:gap-1.5 md:gap-4 px-2 sm:px-3 pt-1 pb-[max(6px,env(safe-area-inset-bottom))] md:py-2">
         {/* DESKTOP LEFT WING: Hold Chamber, Stage Mission Score & Telemetry */}
-        <aside className="hidden md:flex flex-col justify-between gap-3 py-1 min-h-0">
+        <aside className="hidden md:flex flex-col justify-between gap-2.5 py-1 min-h-0">
           <div className="flex flex-col gap-3">
             {/* Hold Bay */}
             <button
@@ -1330,7 +1331,7 @@ export function BevelArena({
                 <div className="mt-1 text-[10px] font-bold text-[#90B0E8]">
                   {stageRemainingPoints > 0
                     ? `${stageRemainingPoints.toLocaleString()} pts to unlock Stage ${stage + 1}`
-                    : 'Target reached!'}
+                    : `${stageProgressPercent}%`}
                 </div>
               </div>
 
@@ -1412,7 +1413,7 @@ export function BevelArena({
         </aside>
 
         {/* CENTER ARENA PLAYFIELD COLUMN */}
-        <div className="flex-1 min-h-0 md:h-full flex flex-col items-center justify-between gap-1.5 sm:gap-2 w-full">
+        <div className="flex-1 min-h-0 md:h-full flex flex-col items-center justify-between gap-1 sm:gap-1.5 w-full">
           {/* Mobile-only Top Profile + Wallet + Pause Bar */}
           <div className="w-full flex md:hidden items-center justify-between gap-2 shrink-0">
             <button
@@ -1448,7 +1449,7 @@ export function BevelArena({
                   setPaused(true);
                 }}
                 aria-label="Pause game"
-                className="w-9 h-9 rounded-xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-90"
+                className="w-8 h-8 rounded-xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-90"
               >
                 <Pause className="w-4 h-4 fill-current" />
               </button>
@@ -1456,12 +1457,12 @@ export function BevelArena({
           </div>
 
           {/* Mobile-only Hold + Score / Best + Next Strip */}
-          <header className="w-full flex md:hidden items-center justify-between gap-2 shrink-0">
+          <header className="w-full flex md:hidden items-center justify-between gap-1.5 shrink-0">
             <button
               type="button"
               onClick={handleHoldPiece}
               title="Hold / Swap active piece (C or Shift)"
-              className="w-[62px] sm:w-[70px] h-[50px] sm:h-[54px] rounded-xl bg-[#091233]/95 border border-[#38BDF8]/40 flex flex-col items-center justify-center gap-0.5 cursor-pointer hover:border-[#80F2FC]/80 active:scale-95 shrink-0 shadow"
+              className="w-[58px] sm:w-[66px] h-[44px] sm:h-[48px] rounded-xl bg-[#091233]/95 border border-[#38BDF8]/40 flex flex-col items-center justify-center gap-0.5 cursor-pointer hover:border-[#80F2FC]/80 active:scale-95 shrink-0 shadow"
             >
               <span className="text-[8px] font-black uppercase tracking-wider text-[#9BB4E8] flex items-center gap-0.5">
                 <Repeat2 className="w-2.5 h-2.5 text-[#80F2FC]" /> HOLD
@@ -1469,7 +1470,7 @@ export function BevelArena({
               <MiniPiecePreview piece={heldPiece} maxCellPx={9} />
             </button>
 
-            <div className="flex-1 flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-[#091233]/92 border border-[#38BDF8]/35 shadow min-w-0">
+            <div className="flex-1 flex items-center justify-between px-2.5 py-1 rounded-xl bg-[#091233]/92 border border-[#38BDF8]/35 shadow min-w-0">
               <div className="flex flex-col leading-none">
                 <span className="text-[9px] font-extrabold uppercase tracking-wider text-[#9BB4E8]">
                   SCORE
@@ -1511,7 +1512,7 @@ export function BevelArena({
               </div>
             </div>
 
-            <div className="w-[62px] sm:w-[70px] h-[50px] sm:h-[54px] rounded-xl bg-[#091233]/95 border border-[#F9D43A]/45 flex flex-col items-center justify-center gap-0.5 shrink-0 shadow">
+            <div className="w-[58px] sm:w-[66px] h-[44px] sm:h-[48px] rounded-xl bg-[#091233]/95 border border-[#F9D43A]/45 flex flex-col items-center justify-center gap-0.5 shrink-0 shadow">
               <span className="text-[8px] font-black uppercase tracking-wider text-[#F9D43A]">
                 NEXT
               </span>
@@ -1605,7 +1606,7 @@ export function BevelArena({
           </div>
 
           {/* Desktop Top Arena Header Strip above Playfield */}
-          <div className="hidden md:flex items-center justify-between w-full max-w-[430px] px-3.5 py-2 rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/35 shadow-lg shrink-0">
+          <div className="hidden md:flex items-center justify-between w-full max-w-[540px] px-3.5 py-1.5 rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/35 shadow-lg shrink-0">
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full bg-[#15286B] border border-[#80F2FC]/55 text-[10px] font-black text-[#80F2FC]">
                 STAGE {stage}
@@ -1636,9 +1637,11 @@ export function BevelArena({
               width: 'min(100cqw, calc(100cqh * 8 / 12))',
               height: 'min(100cqh, calc(100cqw * 12 / 8))',
             }}
-            className={`relative rounded-[14px] sm:rounded-[18px] p-1.5 sm:p-2 ring-1 ring-inset ring-white/15 ${frameClass} ${
-              boardShake ? 'animate-board-shake' : ''
-            }`}
+            className={`relative rounded-[14px] sm:rounded-[18px] p-1.5 sm:p-2 transition-shadow duration-300 ${
+              winCelebrate
+                ? 'ring-2 ring-[#FFD84D]/95 shadow-[0_0_44px_rgba(255,216,77,0.58),0_0_88px_rgba(56,189,248,0.34)]'
+                : 'ring-1 ring-inset ring-white/15'
+            } ${frameClass} ${boardShake ? 'animate-board-shake' : ''}`}
           >
             {/* Corner Equipped Nut & Bolt Hardware Brackets */}
             {[
@@ -1659,7 +1662,7 @@ export function BevelArena({
               className="relative w-full h-full rounded-[10px] bg-[#1A226E] overflow-hidden shadow-[inset_0_3px_12px_rgba(3,5,24,0.85)]"
               style={{ touchAction: 'none' }}
               onPointerDown={(e) => {
-                if (paused || gameOver || hammerMode) return;
+                if (paused || gameOver || hammerMode || winCelebrate) return;
                 swipeStateRef.current = {
                   startX: e.clientX,
                   startY: e.clientY,
@@ -1682,7 +1685,7 @@ export function BevelArena({
               onPointerUp={(e) => {
                 const sw = swipeStateRef.current;
                 swipeStateRef.current = null;
-                if (!sw || paused || gameOver || hammerMode || !gridRef.current) return;
+                if (!sw || paused || gameOver || hammerMode || winCelebrate || !gridRef.current) return;
                 const dy = e.clientY - sw.startY;
                 const elapsed = performance.now() - sw.startTime;
                 const cellW = gridRef.current.getBoundingClientRect().width / BOARD_COLS;
@@ -1775,6 +1778,64 @@ export function BevelArena({
               {/* Line Clear Diamond/Square Stardust Canvas */}
               <ParticleCanvas burst={burst} />
 
+              {/* Pure Visual Winning Celebration Overlay (No Popup / No Text) */}
+              {winCelebrate && (
+                <div
+                  aria-hidden="true"
+                  className="absolute inset-0 z-35 pointer-events-none overflow-hidden rounded-[10px]"
+                >
+                  <div
+                    className="absolute inset-0 animate-win-aura"
+                    style={{
+                      background:
+                        'radial-gradient(circle at 50% 50%, rgba(255,216,77,0.38) 0%, rgba(56,189,248,0.22) 45%, rgba(16,185,129,0.08) 76%, transparent 100%)',
+                    }}
+                  />
+
+                  <div
+                    className="absolute left-1/2 top-1/2 w-[88%] aspect-square rounded-full border-[3px] border-[#FFD84D]/90 shadow-[0_0_28px_rgba(255,216,77,0.72),inset_0_0_20px_rgba(128,242,252,0.55)] animate-win-ring"
+                  />
+
+                  <div
+                    className="absolute left-1/2 top-1/2 w-[88%] aspect-square rounded-full border-2 border-[#80F2FC]/90 shadow-[0_0_24px_rgba(128,242,252,0.75)] animate-win-ring-delayed"
+                  />
+
+                  <div
+                    className="absolute -inset-x-1/2 top-1/2 -translate-y-1/2 h-24 animate-win-sweep"
+                    style={{
+                      background:
+                        'linear-gradient(90deg, transparent 0%, rgba(255,216,77,0.16) 28%, rgba(255,255,255,0.52) 50%, rgba(128,242,252,0.2) 72%, transparent 100%)',
+                    }}
+                  />
+
+                  {WIN_SPARKLES.map((spark, idx) => (
+                    <svg
+                      key={idx}
+                      viewBox="0 0 24 24"
+                      width={spark.size}
+                      height={spark.size}
+                      style={
+                        {
+                          left: spark.left,
+                          top: spark.top,
+                          marginLeft: -spark.size / 2,
+                          marginTop: -spark.size / 2,
+                          color: spark.color,
+                          filter: `drop-shadow(0 0 8px ${spark.color})`,
+                          '--spark-delay': spark.delay,
+                        } as CSSProperties
+                      }
+                      className="absolute animate-win-sparkle"
+                    >
+                      <path
+                        fill="currentColor"
+                        d="M12 0L14.7 9.3L24 12L14.7 14.7L12 24L9.3 14.7L0 12L9.3 9.3Z"
+                      />
+                    </svg>
+                  ))}
+                </div>
+              )}
+
               {/* Floating Score Callouts */}
               {callouts.map((c) => (
                 <div
@@ -1825,7 +1886,7 @@ export function BevelArena({
               onPointerLeave={stopRepeatControl}
               onPointerCancel={stopRepeatControl}
               aria-label="Move Left"
-              className="h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-95 hover:brightness-110"
+              className="h-10 sm:h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-95 hover:brightness-110"
             >
               <ArrowLeft className="w-5 h-5 stroke-[2.6]" />
             </button>
@@ -1834,7 +1895,7 @@ export function BevelArena({
               type="button"
               onClick={() => rotateActive(1)}
               aria-label="Rotate Piece"
-              className="h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-[#80F2FC] cursor-pointer active:scale-95 hover:brightness-110"
+              className="h-10 sm:h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-[#80F2FC] cursor-pointer active:scale-95 hover:brightness-110"
             >
               <RotateCw className="w-5 h-5 stroke-[2.5]" />
             </button>
@@ -1850,7 +1911,7 @@ export function BevelArena({
               onPointerLeave={() => setSoftDrop(false)}
               onPointerCancel={() => setSoftDrop(false)}
               aria-label="Soft Drop"
-              className={`h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center cursor-pointer active:scale-95 ${
+              className={`h-10 sm:h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center cursor-pointer active:scale-95 ${
                 softDropActive ? 'ring-2 ring-[#F9D43A] text-[#F9D43A]' : 'text-white hover:brightness-110'
               }`}
             >
@@ -1861,7 +1922,7 @@ export function BevelArena({
               type="button"
               onClick={hardDrop}
               aria-label="Hard Drop Slam"
-              className="h-11 rounded-xl sm:rounded-2xl bg-gradient-to-b from-[#FFE25E] to-[#E5920A] border-2 border-[#FFF7B2] shadow-[0_5px_14px_rgba(249,212,58,0.38)] flex items-center justify-center text-[#1B1200] cursor-pointer active:scale-95 hover:brightness-105"
+              className="h-10 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-b from-[#FFE25E] to-[#E5920A] border-2 border-[#FFF7B2] shadow-[0_5px_14px_rgba(249,212,58,0.38)] flex items-center justify-center text-[#1B1200] cursor-pointer active:scale-95 hover:brightness-105"
             >
               <ChevronsDown className="w-5 h-5 stroke-[2.8]" />
             </button>
@@ -1877,7 +1938,7 @@ export function BevelArena({
               onPointerLeave={stopRepeatControl}
               onPointerCancel={stopRepeatControl}
               aria-label="Move Right"
-              className="h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-95 hover:brightness-110"
+              className="h-10 sm:h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer active:scale-95 hover:brightness-110"
             >
               <ArrowRight className="w-5 h-5 stroke-[2.6]" />
             </button>
@@ -1888,7 +1949,7 @@ export function BevelArena({
               type="button"
               onClick={handleHammerToggle}
               aria-label="Blast Hammer Booster"
-              className={`relative w-11 h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center cursor-pointer active:scale-90 ${
+              className={`relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center cursor-pointer active:scale-90 ${
                 hammerMode ? 'ring-2 ring-[#F9D43A] brightness-125' : 'hover:brightness-110'
               }`}
             >
@@ -1906,7 +1967,7 @@ export function BevelArena({
               type="button"
               onClick={handleSwapNextPiece}
               aria-label="Swap Next Piece"
-              className="relative w-11 h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer hover:brightness-110 active:scale-90"
+              className="relative w-10 h-10 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl slate-btn-bevel flex items-center justify-center text-white cursor-pointer hover:brightness-110 active:scale-90"
             >
               <RefreshCw className="w-4 h-4 text-[#EAF2FF] stroke-[2.5]" />
               <span className="absolute -bottom-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#2E9BF5] border-2 border-[#0B1038] flex items-center justify-center text-[9px] font-black text-white">
@@ -1922,10 +1983,10 @@ export function BevelArena({
         </div>
 
         {/* DESKTOP RIGHT WING: Player Pod, Next Queue & Tactical Boosters */}
-        <aside className="hidden md:flex flex-col justify-between gap-3 py-1 min-h-0">
-          <div className="flex flex-col gap-3">
+        <aside className="hidden md:flex flex-col justify-between gap-2.5 py-1 min-h-0">
+          <div className="flex flex-col gap-2.5">
             {/* Integrated Player + Wallet + Audio/Pause Pod */}
-            <div className="rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/35 p-3 shadow-[0_14px_30px_rgba(2,5,18,0.55)] space-y-2.5">
+            <div className="rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/35 md:p-2.5 lg:p-3 shadow-[0_14px_30px_rgba(2,5,18,0.55)] space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
@@ -1951,12 +2012,12 @@ export function BevelArena({
                 </button>
               </div>
 
-              <div className="grid grid-cols-3 gap-1.5">
+              <div className="grid grid-cols-3 gap-1 lg:gap-1.5">
                 <button
                   type="button"
                   onClick={() => onUpdateSettings({ soundEnabled: !settings.soundEnabled })}
                   aria-label="Toggle Sound"
-                  className="py-1.5 rounded-xl slate-btn-bevel text-[10px] font-bold text-white flex items-center justify-center gap-1 cursor-pointer hover:brightness-110"
+                  className="py-1.5 rounded-xl slate-btn-bevel text-[9.5px] lg:text-[10px] font-bold text-white flex items-center justify-center gap-0.5 lg:gap-1 cursor-pointer hover:brightness-110"
                 >
                   {settings.soundEnabled ? (
                     <Volume2 className="w-3.5 h-3.5 text-[#80F2FC]" />
@@ -1972,7 +2033,7 @@ export function BevelArena({
                     soundEngine.playClick();
                     setPaused(true);
                   }}
-                  className="py-1.5 rounded-xl slate-btn-bevel text-[10px] font-bold text-white flex items-center justify-center gap-1 cursor-pointer hover:brightness-110"
+                  className="py-1.5 rounded-xl slate-btn-bevel text-[9.5px] lg:text-[10px] font-bold text-white flex items-center justify-center gap-0.5 lg:gap-1 cursor-pointer hover:brightness-110"
                 >
                   <Pause className="w-3.5 h-3.5 fill-current text-[#F9D43A]" /> Pause
                 </button>
@@ -1983,7 +2044,7 @@ export function BevelArena({
                     soundEngine.playClick();
                     onExitHome();
                   }}
-                  className="py-1.5 rounded-xl slate-btn-bevel text-[10px] font-bold text-white flex items-center justify-center gap-1 cursor-pointer hover:brightness-110"
+                  className="py-1.5 rounded-xl slate-btn-bevel text-[9.5px] lg:text-[10px] font-bold text-white flex items-center justify-center gap-0.5 lg:gap-1 cursor-pointer hover:brightness-110"
                 >
                   <Home className="w-3.5 h-3.5 text-[#8CF7A6]" /> Lobby
                 </button>
@@ -2111,88 +2172,6 @@ export function BevelArena({
                 className="w-full py-3 rounded-2xl bg-rose-600/80 border border-rose-300/40 font-bold text-white flex items-center justify-center gap-2 cursor-pointer hover:bg-rose-600"
               >
                 <Home className="w-5 h-5" /> Front Page
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Stage Win Celebration Modal */}
-      {stageWin && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040714]/86 sm:backdrop-blur-sm animate-modal-fade">
-          <div className="w-full max-w-[376px] max-h-[90dvh] overflow-y-auto custom-scroll rounded-[24px] sm:rounded-[28px] border-2 border-[#78EB48]/80 ring-1 ring-inset ring-white/20 bg-gradient-to-b from-[#1E346E] to-[#0C1338] p-5 sm:p-6 text-center space-y-3.5 sm:space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.65)] animate-modal-pop">
-            <div className="flex flex-col items-center">
-              <div className="w-14 h-14 rounded-2xl bg-gradient-to-b from-[#FFE668] to-[#F59E0B] border-2 border-[#FFF4B8] shadow-[0_8px_24px_rgba(249,212,58,0.45)] flex items-center justify-center mb-2.5">
-                <Trophy className="w-8 h-8 text-[#1E1400]" />
-              </div>
-
-              <div className="inline-block px-3 py-1 rounded-full bg-[#78EB48] text-[#092205] text-[11px] font-black uppercase tracking-wider mb-1.5">
-                {stageWin.isNewUnlock
-                  ? `Stage ${stageWin.nextStage} Unlocked!`
-                  : `Stage ${stageWin.stage} Cleared!`}
-              </div>
-
-              <h2 className="font-display font-bold text-2xl sm:text-[26px] leading-tight text-white text-outline-dark">
-                You Win! Stage Completed!
-              </h2>
-              <p className="text-xs font-semibold text-[#C4D7FF] mt-1">
-                Stage {stageWin.stage}: {stageWin.title} &bull; {stageWin.linesInStage} Lines Cleared
-              </p>
-            </div>
-
-            <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-[#090F33]/90 border border-white/15 p-3.5">
-              <div className="rounded-xl bg-white/5 px-2.5 py-2">
-                <div className="text-[10px] font-extrabold uppercase text-[#98B4EE]">
-                  Stage Score
-                </div>
-                <div className="font-display font-bold text-lg text-[#84F044] tabular-nums">
-                  {stageWin.stageScore.toLocaleString()} / {stageWin.targetScore.toLocaleString()}
-                </div>
-              </div>
-              <div className="rounded-xl bg-white/5 px-2.5 py-2">
-                <div className="text-[10px] font-extrabold uppercase text-[#F9D43A]">
-                  Stage Coins
-                </div>
-                <div className="font-display font-bold text-xl text-[#FFD84D] flex items-center justify-center gap-1">
-                  <Coins className="w-4 h-4" /> +{stageWin.coinsEarned}
-                </div>
-              </div>
-              <div className="rounded-xl bg-white/5 px-2.5 py-2">
-                <div className="text-[10px] font-extrabold uppercase text-[#98B4EE]">
-                  Run Score
-                </div>
-                <div className="font-display font-bold text-lg text-white tabular-nums">
-                  {stageWin.totalScore.toLocaleString()}
-                </div>
-              </div>
-              <div className="rounded-xl bg-white/5 px-2.5 py-2">
-                <div className="text-[10px] font-extrabold uppercase text-[#80F2FC]">
-                  Next Target
-                </div>
-                <div className="font-display font-bold text-sm text-[#80F2FC] truncate">
-                  Stage {stageWin.nextStage} &middot; {stageWin.nextTargetScore.toLocaleString()}
-                </div>
-              </div>
-            </div>
-
-            <div className="flex gap-2.5">
-              <button
-                type="button"
-                onClick={handleNextStage}
-                className="flex-1 py-3.5 rounded-2xl bg-gradient-to-b from-[#78EB48] to-[#1DA93B] border-2 border-[#FCE278] font-display font-bold text-base sm:text-lg text-white flex items-center justify-center gap-2 cursor-pointer hover:brightness-105 active:scale-95 shadow-lg"
-              >
-                NEXT STAGE <ArrowRight className="w-5 h-5" />
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  onExitHome();
-                }}
-                aria-label="Home"
-                className="px-4 py-3.5 rounded-2xl slate-btn-bevel font-display font-bold text-base text-white flex items-center justify-center gap-1.5 cursor-pointer hover:brightness-110"
-              >
-                <Home className="w-5 h-5" /> HOME
               </button>
             </div>
           </div>
