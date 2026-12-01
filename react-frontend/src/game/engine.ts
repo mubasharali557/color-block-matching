@@ -2,8 +2,8 @@ import type { BlockColor } from '../theme/palette';
 import { TETROMINO_DEFS, TETROMINO_KINDS } from './tetrominoes';
 import type { BoardGrid, CellCoord, TetrominoKind, TetrominoPiece } from './types';
 
-export const BOARD_COLS = 8;
-export const BOARD_ROWS = 12;
+export const BOARD_COLS = 12;
+export const BOARD_ROWS = 16;
 
 let pieceSeq = 0;
 
@@ -105,7 +105,7 @@ export function isStageCompleted(stage: number, stageScore: number): boolean {
  * Gravity drop speed in rows per second, tuned for approachable pacing that scales gently.
  */
 export function getFallSpeedForLevel(level: number, stage = 1): number {
-  return Math.min(3.8, 0.92 + Math.max(0, level - 1) * 0.12 + Math.max(0, stage - 1) * 0.16);
+  return Math.min(4.0, 0.98 + Math.max(0, level - 1) * 0.12 + Math.max(0, stage - 1) * 0.16);
 }
 
 export function canPlacePiece(

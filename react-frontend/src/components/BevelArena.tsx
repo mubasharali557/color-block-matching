@@ -78,7 +78,7 @@ const CornerBracket = memo(function CornerBracket({
     <svg
       viewBox="0 0 28 28"
       aria-hidden="true"
-      className={`absolute ${positionClass} z-30 w-5 h-5 sm:w-6 sm:h-6 pointer-events-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]`}
+      className={`absolute ${positionClass} z-30 w-4 h-4 sm:w-5 sm:h-5 pointer-events-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]`}
     >
       <circle cx="14" cy="14" r="12" fill="#0B122E" stroke="#7DA8F8" strokeOpacity="0.55" strokeWidth="1.5" />
       <polygon
@@ -250,7 +250,7 @@ const BevelBoardGrid = memo(function BevelBoardGrid({
               key={key}
               onPointerEnter={hammerMode ? () => onHammerHover([r, c]) : undefined}
               onClick={hammerMode ? () => onHammerCellClick(r, c) : undefined}
-              className={`relative min-w-0 min-h-0 flex items-center justify-center transition-colors duration-75 ${
+              className={`relative min-w-0 min-h-0 flex items-center justify-center p-[0.5px] sm:p-[1px] transition-colors duration-75 ${
                 hammerMode ? 'cursor-crosshair' : ''
               } ${
                 isLockedRow
@@ -261,7 +261,7 @@ const BevelBoardGrid = memo(function BevelBoardGrid({
                       ? 'bg-[#F9D43A]/22 ring-1 ring-[#F9D43A]/70'
                       : isTopRow && isTopDanger
                         ? 'bg-[#331345] animate-pulse'
-                        : 'bg-[#09103F] shadow-[inset_0_1px_0_rgba(140,180,255,0.08)]'
+                        : 'bg-[#09103F] shadow-[inset_0_0_0_0.5px_rgba(68,125,250,0.22)]'
               }`}
             >
               {cellColor && (
@@ -272,7 +272,7 @@ const BevelBoardGrid = memo(function BevelBoardGrid({
                   alt=""
                   draggable={false}
                   decoding="async"
-                  className={`w-full h-full object-cover pointer-events-none ${animClass} ${
+                  className={`w-full h-full object-cover rounded-[1px] pointer-events-none ${animClass} ${
                     isLockedRow || isWillClearRow ? 'brightness-125' : ''
                   }`}
                 />
@@ -286,7 +286,7 @@ const BevelBoardGrid = memo(function BevelBoardGrid({
 
               {!cellColor && activeGhost && (
                 <div
-                  className="w-full h-full pointer-events-none border-2"
+                  className="w-full h-full pointer-events-none border-2 rounded-[2px]"
                   style={{
                     borderColor: BLOCK_META[activeGhost].bevelTop,
                     backgroundColor: `${BLOCK_META[activeGhost].hex}26`,
@@ -332,24 +332,24 @@ interface SimState {
 
 const WIN_CELEBRATION_WAVES: Array<Array<{ row: number; col: number; color: BlockColor }>> = [
   [
-    { row: 5, col: 3, color: 'yellow' },
-    { row: 5, col: 4, color: 'blue' },
-    { row: 6, col: 3, color: 'green' },
-    { row: 6, col: 4, color: 'purple' },
-    { row: 4, col: 2, color: 'orange' },
-    { row: 4, col: 5, color: 'red' },
-    { row: 7, col: 2, color: 'blue' },
     { row: 7, col: 5, color: 'yellow' },
+    { row: 7, col: 6, color: 'blue' },
+    { row: 8, col: 5, color: 'green' },
+    { row: 8, col: 6, color: 'purple' },
+    { row: 6, col: 4, color: 'orange' },
+    { row: 6, col: 7, color: 'red' },
+    { row: 9, col: 4, color: 'blue' },
+    { row: 9, col: 7, color: 'yellow' },
   ],
   [
-    { row: 2, col: 1, color: 'yellow' },
-    { row: 2, col: 6, color: 'blue' },
-    { row: 3, col: 3, color: 'green' },
-    { row: 3, col: 4, color: 'purple' },
-    { row: 8, col: 3, color: 'orange' },
-    { row: 8, col: 4, color: 'red' },
-    { row: 9, col: 1, color: 'yellow' },
-    { row: 9, col: 6, color: 'blue' },
+    { row: 3, col: 2, color: 'yellow' },
+    { row: 3, col: 9, color: 'blue' },
+    { row: 4, col: 5, color: 'green' },
+    { row: 4, col: 6, color: 'purple' },
+    { row: 11, col: 5, color: 'orange' },
+    { row: 11, col: 6, color: 'red' },
+    { row: 12, col: 2, color: 'yellow' },
+    { row: 12, col: 9, color: 'blue' },
   ],
 ];
 
@@ -1275,7 +1275,7 @@ export function BevelArena({
       />
 
       {/* Responsive Tactical Arcade Arena Cockpit */}
-      <div className="relative z-10 w-full max-w-[490px] md:max-w-[1080px] lg:max-w-[1160px] xl:max-w-[1220px] h-full flex flex-col md:grid md:grid-cols-[206px_minmax(0,1fr)_206px] lg:grid-cols-[228px_minmax(0,1fr)_228px] xl:grid-cols-[240px_minmax(0,1fr)_240px] md:items-stretch gap-1 sm:gap-1.5 md:gap-4 px-2 sm:px-3 pt-1 pb-[max(6px,env(safe-area-inset-bottom))] md:py-2">
+      <div className="relative z-10 w-full max-w-[560px] md:max-w-[1140px] lg:max-w-[1220px] xl:max-w-[1280px] h-full flex flex-col md:grid md:grid-cols-[200px_minmax(0,1fr)_200px] lg:grid-cols-[226px_minmax(0,1fr)_226px] xl:grid-cols-[240px_minmax(0,1fr)_240px] md:items-stretch gap-1 md:gap-3.5 lg:gap-4 px-1.5 sm:px-3 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] md:py-1.5">
         {/* DESKTOP LEFT WING: Hold Chamber, Stage Mission Score & Telemetry */}
         <aside className="hidden md:flex flex-col justify-between gap-2.5 py-1 min-h-0">
           <div className="flex flex-col gap-3">
@@ -1520,93 +1520,76 @@ export function BevelArena({
             </div>
           </header>
 
-          {/* Mobile-only Stage Target Progress & Level Strip */}
-          <div className="relative z-40 w-full flex md:hidden flex-col gap-1 px-0.5 shrink-0">
-            <div className="w-full flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 flex-1 min-w-0">
-                <span className="px-2 py-0.5 rounded-full bg-[#15246B]/95 border border-[#80F2FC]/55 text-[10px] font-extrabold text-[#80F2FC] shrink-0">
-                  STAGE {stage}
-                </span>
-                <div className="flex-1 min-w-[44px] h-2 rounded-full bg-[#0A0F3B] border border-white/15 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#34D399] via-[#80F2FC] to-[#FFD84D] transition-all duration-300"
-                    style={{ width: `${stageProgressPercent}%` }}
-                  />
-                </div>
-              </div>
-
-              <span
+          {/* Mobile-only Compact Stage Progress, Level & Speed Bar */}
+          <div className="relative z-40 w-full flex md:hidden items-center justify-between gap-1.5 px-0.5 shrink-0">
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              <span className="px-2 py-0.5 rounded-full bg-[#15246B]/95 border border-[#80F2FC]/55 text-[9.5px] font-extrabold text-[#80F2FC] shrink-0">
+                STG {stage}
+              </span>
+              <div
                 title={`${stageRemainingPoints.toLocaleString()} points needed to complete Stage ${stage}`}
-                className="px-2 py-0.5 rounded-full bg-[#F9D43A]/15 border border-[#F9D43A]/55 text-[10px] font-black text-[#FFD84D] flex items-center gap-1 tabular-nums shrink-0 whitespace-nowrap"
+                className="flex-1 min-w-[40px] h-2 rounded-full bg-[#0A0F3B] border border-white/15 overflow-hidden"
               >
-                <Trophy className="w-2.5 h-2.5" /> Score: {stageScore.toLocaleString()} /{' '}
-                {stageCfg.targetScore.toLocaleString()}
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#34D399] via-[#80F2FC] to-[#FFD84D] transition-all duration-300"
+                  style={{ width: `${stageProgressPercent}%` }}
+                />
+              </div>
+              <span className="px-1.5 py-0.5 rounded-full bg-[#131C5E]/95 border border-[#80F2FC]/35 text-[9.5px] font-extrabold text-[#80F2FC] shrink-0">
+                LVL {progress.level}
               </span>
             </div>
 
-            <div className="w-full flex items-center justify-between gap-2">
-              <div className="flex items-center gap-1.5 flex-1">
-                <span className="px-2 py-0.5 rounded-full bg-[#131C5E]/95 border border-[#80F2FC]/35 text-[9.5px] font-extrabold text-[#80F2FC]">
-                  LVL {progress.level}
+            <div className="flex items-center gap-1 shrink-0">
+              {hammerMode ? (
+                <button
+                  type="button"
+                  onClick={() => setHammerMode(false)}
+                  className="px-2 py-0.5 rounded-full bg-amber-400 text-[#1B1200] text-[9.5px] font-black animate-pulse cursor-pointer"
+                >
+                  TAP BLOCK
+                </button>
+              ) : combo > 1 ? (
+                <span className="px-1.5 py-0.5 rounded-full bg-[#F9D43A]/20 border border-[#F9D43A]/60 text-[9.5px] font-black text-[#F9D43A]">
+                  &times;{combo}
                 </span>
-                <div className="flex-1 h-1.5 rounded-full bg-[#0A0F3B] border border-white/10 overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-gradient-to-r from-[#2E9BF5] via-[#22D3EE] to-[#F9D43A] transition-all duration-300"
-                    style={{ width: `${xpPercent}%` }}
+              ) : null}
+
+              <div className="relative" data-speed-menu="true">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setSpeedMenuOpen((v) => !v);
+                  }}
+                  aria-expanded={speedMenuOpen}
+                  aria-label={`Game speed ${selectedSpeed}x, tap to change`}
+                  className={`px-2 py-0.5 rounded-full border text-[9.5px] font-black flex items-center gap-1 cursor-pointer transition ${
+                    speedMenuOpen
+                      ? 'bg-[#17367A] border-[#80F2FC] text-white'
+                      : 'bg-[#131C5E]/95 border-[#38BDF8]/45 text-[#80F2FC]'
+                  }`}
+                >
+                  <Gauge className="w-3 h-3" />
+                  <span className="tabular-nums">{selectedSpeed}x</span>
+                  <ChevronDown
+                    className={`w-2.5 h-2.5 transition-transform ${speedMenuOpen ? 'rotate-180' : ''}`}
                   />
-                </div>
-              </div>
+                </button>
 
-              <div className="flex items-center gap-1.5">
-                <div className="relative" data-speed-menu="true">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      soundEngine.playClick();
-                      setSpeedMenuOpen((v) => !v);
-                    }}
-                    aria-expanded={speedMenuOpen}
-                    aria-label={`Game speed ${selectedSpeed}x, tap to change`}
-                    className={`px-2 py-0.5 rounded-full border text-[9.5px] font-black flex items-center gap-1 cursor-pointer transition ${
-                      speedMenuOpen
-                        ? 'bg-[#17367A] border-[#80F2FC] text-white'
-                        : 'bg-[#131C5E]/95 border-[#38BDF8]/45 text-[#80F2FC]'
-                    }`}
-                  >
-                    <Gauge className="w-3 h-3" />
-                    <span className="tabular-nums">{selectedSpeed}x</span>
-                    <ChevronDown
-                      className={`w-2.5 h-2.5 transition-transform ${speedMenuOpen ? 'rotate-180' : ''}`}
-                    />
-                  </button>
-
-                  {speedMenuOpen && (
-                    <SpeedMenuPopover
-                      selectedSpeed={selectedSpeed}
-                      onSelect={handleSelectSpeed}
-                      className="md:hidden absolute top-full right-0 mt-1.5 w-48"
-                    />
-                  )}
-                </div>
-                {hammerMode ? (
-                  <button
-                    type="button"
-                    onClick={() => setHammerMode(false)}
-                    className="px-2 py-0.5 rounded-full bg-amber-400 text-[#1B1200] text-[9.5px] font-black animate-pulse cursor-pointer"
-                  >
-                    TAP BLOCK (CANCEL)
-                  </button>
-                ) : combo > 1 ? (
-                  <span className="px-2 py-0.5 rounded-full bg-[#F9D43A]/20 border border-[#F9D43A]/60 text-[9.5px] font-black text-[#F9D43A]">
-                    STREAK &times;{combo}
-                  </span>
-                ) : null}
+                {speedMenuOpen && (
+                  <SpeedMenuPopover
+                    selectedSpeed={selectedSpeed}
+                    onSelect={handleSelectSpeed}
+                    className="md:hidden absolute top-full right-0 mt-1.5 w-48"
+                  />
+                )}
               </div>
             </div>
           </div>
 
           {/* Desktop Top Arena Header Strip above Playfield */}
-          <div className="hidden md:flex items-center justify-between w-full max-w-[540px] px-3.5 py-1.5 rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/35 shadow-lg shrink-0">
+          <div className="hidden md:flex items-center justify-between w-full max-w-[600px] px-3.5 py-1.5 rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/35 shadow-lg shrink-0">
             <div className="flex items-center gap-2">
               <span className="px-2.5 py-0.5 rounded-full bg-[#15286B] border border-[#80F2FC]/55 text-[10px] font-black text-[#80F2FC]">
                 STAGE {stage}
@@ -1630,14 +1613,14 @@ export function BevelArena({
             )}
           </div>
 
-        {/* 8x12 Midnight Navy Chiseled Bevel Playfield */}
+        {/* 12x16 Midnight Navy Chiseled Bevel Playfield */}
         <div className="flex-1 min-h-0 w-full flex items-center justify-center [container-type:size]">
           <div
             style={{
-              width: 'min(100cqw, calc(100cqh * 8 / 12))',
-              height: 'min(100cqh, calc(100cqw * 12 / 8))',
+              width: `min(100cqw, calc(100cqh * ${BOARD_COLS} / ${BOARD_ROWS}))`,
+              height: `min(100cqh, calc(100cqw * ${BOARD_ROWS} / ${BOARD_COLS}))`,
             }}
-            className={`relative rounded-[14px] sm:rounded-[18px] p-1.5 sm:p-2 transition-shadow duration-300 ${
+            className={`relative rounded-[13px] sm:rounded-[17px] p-1 sm:p-1.5 transition-shadow duration-300 ${
               winCelebrate
                 ? 'ring-2 ring-[#FFD84D]/95 shadow-[0_0_44px_rgba(255,216,77,0.58),0_0_88px_rgba(56,189,248,0.34)]'
                 : 'ring-1 ring-inset ring-white/15'
@@ -1645,10 +1628,10 @@ export function BevelArena({
           >
             {/* Corner Equipped Nut & Bolt Hardware Brackets */}
             {[
-              'top-1 left-1',
-              'top-1 right-1',
-              'bottom-1 left-1',
-              'bottom-1 right-1',
+              'top-0.5 left-0.5',
+              'top-0.5 right-0.5',
+              'bottom-0.5 left-0.5',
+              'bottom-0.5 right-0.5',
             ].map((pos, idx) => (
               <CornerBracket
                 key={idx}
@@ -1659,7 +1642,7 @@ export function BevelArena({
             ))}
 
             <div
-              className="relative w-full h-full rounded-[10px] bg-[#1A226E] overflow-hidden shadow-[inset_0_3px_12px_rgba(3,5,24,0.85)]"
+              className="relative w-full h-full rounded-[10px] bg-[#1A226E] p-[2px] overflow-hidden shadow-[inset_0_3px_12px_rgba(3,5,24,0.85)]"
               style={{ touchAction: 'none' }}
               onPointerDown={(e) => {
                 if (paused || gameOver || hammerMode || winCelebrate) return;
@@ -1704,170 +1687,181 @@ export function BevelArena({
                 }
               }}
             >
-              {/* Subtle top ceiling limit seam */}
-              <div
-                className={`absolute inset-x-0 top-[8.333%] border-b border-dashed pointer-events-none z-20 ${
-                  isTopDanger ? 'border-rose-400/80' : 'border-rose-400/20'
-                }`}
-              />
-
-              <div
-                ref={gridRef}
-                onPointerLeave={() => setHammerHover(null)}
-                className="relative w-full h-full grid grid-cols-8 grid-rows-12 gap-[2px] p-[2px]"
-              >
-                <BevelBoardGrid
-                  board={board}
-                  ghostCellSet={ghostCellSet}
-                  ghostColor={activePiece?.piece.color ?? null}
-                  clearRowSet={clearRowSet}
-                  lockedRowSet={lockedRowSet}
-                  rowDropOffsets={rowDropOffsets}
-                  collapseGen={collapseGen}
-                  landedPulseKeys={landedPulseKeys}
-                  isTopDanger={isTopDanger}
-                  hammerMode={hammerMode}
-                  hammerHover={hammerHover}
-                  onHammerHover={setHammerHover}
-                  onHammerCellClick={handleHammerCellClick}
+              <div className="relative w-full h-full overflow-hidden rounded-[8px]">
+                {/* Subtle top ceiling limit seam */}
+                <div
+                  style={{ top: `${(1 / BOARD_ROWS) * 100}%` }}
+                  className={`absolute inset-x-0 border-b border-dashed pointer-events-none z-20 ${
+                    isTopDanger ? 'border-rose-400/80' : 'border-rose-400/20'
+                  }`}
                 />
 
-                {/* GPU-Composited Active Falling Tetromino */}
-                {activePiece && !hammerMode && (
-                  <div
-                    ref={fallingNodeRef}
-                    style={{
-                      top: 0,
-                      left: 0,
-                      width: `${(activePiece.piece.cols / BOARD_COLS) * 100}%`,
-                      height: `${(activePiece.piece.rows / BOARD_ROWS) * 100}%`,
-                      transform: getPieceTransform(
-                        activePiece.col,
-                        activePiece.piece.cols,
-                        activePiece.row + activePiece.subRow,
-                        activePiece.piece.rows,
-                      ),
-                      willChange: 'transform',
-                    }}
-                    className="absolute z-25 pointer-events-none"
-                  >
-                    {/* Chiseled Square Tiles of the Falling Tetromino */}
+                <div
+                  ref={gridRef}
+                  onPointerLeave={() => setHammerHover(null)}
+                  style={{
+                    gridTemplateColumns: `repeat(${BOARD_COLS}, minmax(0, 1fr))`,
+                    gridTemplateRows: `repeat(${BOARD_ROWS}, minmax(0, 1fr))`,
+                  }}
+                  className="relative w-full h-full grid gap-0"
+                >
+                  <BevelBoardGrid
+                    board={board}
+                    ghostCellSet={ghostCellSet}
+                    ghostColor={activePiece?.piece.color ?? null}
+                    clearRowSet={clearRowSet}
+                    lockedRowSet={lockedRowSet}
+                    rowDropOffsets={rowDropOffsets}
+                    collapseGen={collapseGen}
+                    landedPulseKeys={landedPulseKeys}
+                    isTopDanger={isTopDanger}
+                    hammerMode={hammerMode}
+                    hammerHover={hammerHover}
+                    onHammerHover={setHammerHover}
+                    onHammerCellClick={handleHammerCellClick}
+                  />
+
+                  {/* GPU-Composited Active Falling Tetromino */}
+                  {activePiece && !hammerMode && (
                     <div
+                      ref={fallingNodeRef}
                       style={{
-                        gridTemplateColumns: `repeat(${activePiece.piece.cols}, 1fr)`,
-                        gridTemplateRows: `repeat(${activePiece.piece.rows}, 1fr)`,
+                        top: 0,
+                        left: 0,
+                        width: `${(activePiece.piece.cols / BOARD_COLS) * 100}%`,
+                        height: `${(activePiece.piece.rows / BOARD_ROWS) * 100}%`,
+                        transform: getPieceTransform(
+                          activePiece.col,
+                          activePiece.piece.cols,
+                          activePiece.row + activePiece.subRow,
+                          activePiece.piece.rows,
+                        ),
+                        willChange: 'transform',
                       }}
-                      className="w-full h-full grid gap-[2px]"
+                      className="absolute z-25 pointer-events-none"
                     >
-                      {activePiece.piece.cells.map(([r, c], idx) => (
-                        <img
-                          key={idx}
-                          src={BLOCK_META[activePiece.piece.color].sprite}
-                          alt=""
-                          draggable={false}
-                          decoding="async"
-                          style={{ gridRowStart: r + 1, gridColumnStart: c + 1 }}
-                          className="w-full h-full object-cover"
+                      {/* Chiseled Square Tiles of the Falling Tetromino */}
+                      <div
+                        style={{
+                          gridTemplateColumns: `repeat(${activePiece.piece.cols}, minmax(0, 1fr))`,
+                          gridTemplateRows: `repeat(${activePiece.piece.rows}, minmax(0, 1fr))`,
+                        }}
+                        className="w-full h-full grid gap-0"
+                      >
+                        {activePiece.piece.cells.map(([r, c], idx) => (
+                          <div
+                            key={idx}
+                            style={{ gridRowStart: r + 1, gridColumnStart: c + 1 }}
+                            className="w-full h-full p-[0.5px] sm:p-[1px]"
+                          >
+                            <img
+                              src={BLOCK_META[activePiece.piece.color].sprite}
+                              alt=""
+                              draggable={false}
+                              decoding="async"
+                              className="w-full h-full object-cover rounded-[1px]"
+                            />
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Line Clear Diamond/Square Stardust Canvas */}
+                <ParticleCanvas burst={burst} />
+
+                {/* Pure Visual Winning Celebration Overlay (No Popup / No Text) */}
+                {winCelebrate && (
+                  <div
+                    aria-hidden="true"
+                    className="absolute inset-0 z-35 pointer-events-none overflow-hidden rounded-[8px]"
+                  >
+                    <div
+                      className="absolute inset-0 animate-win-aura"
+                      style={{
+                        background:
+                          'radial-gradient(circle at 50% 50%, rgba(255,216,77,0.38) 0%, rgba(56,189,248,0.22) 45%, rgba(16,185,129,0.08) 76%, transparent 100%)',
+                      }}
+                    />
+
+                    <div
+                      className="absolute left-1/2 top-1/2 w-[88%] aspect-square rounded-full border-[3px] border-[#FFD84D]/90 shadow-[0_0_28px_rgba(255,216,77,0.72),inset_0_0_20px_rgba(128,242,252,0.55)] animate-win-ring"
+                    />
+
+                    <div
+                      className="absolute left-1/2 top-1/2 w-[88%] aspect-square rounded-full border-2 border-[#80F2FC]/90 shadow-[0_0_24px_rgba(128,242,252,0.75)] animate-win-ring-delayed"
+                    />
+
+                    <div
+                      className="absolute -inset-x-1/2 top-1/2 -translate-y-1/2 h-24 animate-win-sweep"
+                      style={{
+                        background:
+                          'linear-gradient(90deg, transparent 0%, rgba(255,216,77,0.16) 28%, rgba(255,255,255,0.52) 50%, rgba(128,242,252,0.2) 72%, transparent 100%)',
+                      }}
+                    />
+
+                    {WIN_SPARKLES.map((spark, idx) => (
+                      <svg
+                        key={idx}
+                        viewBox="0 0 24 24"
+                        width={spark.size}
+                        height={spark.size}
+                        style={
+                          {
+                            left: spark.left,
+                            top: spark.top,
+                            marginLeft: -spark.size / 2,
+                            marginTop: -spark.size / 2,
+                            color: spark.color,
+                            filter: `drop-shadow(0 0 8px ${spark.color})`,
+                            '--spark-delay': spark.delay,
+                          } as CSSProperties
+                        }
+                        className="absolute animate-win-sparkle"
+                      >
+                        <path
+                          fill="currentColor"
+                          d="M12 0L14.7 9.3L24 12L14.7 14.7L12 24L9.3 14.7L0 12L9.3 9.3Z"
                         />
-                      ))}
+                      </svg>
+                    ))}
+                  </div>
+                )}
+
+                {/* Floating Score Callouts */}
+                {callouts.map((c) => (
+                  <div
+                    key={c.id}
+                    style={{ left: `${c.xPercent}%`, top: `${c.yPercent}%` }}
+                    className="absolute z-40 pointer-events-none text-center animate-float-callout"
+                  >
+                    {c.subtext && (
+                      <div className="font-display font-bold text-sm sm:text-base tracking-wider text-[#80F2FC] text-outline-dark whitespace-nowrap">
+                        {c.subtext}
+                      </div>
+                    )}
+                    <div
+                      className="font-display font-bold text-2xl sm:text-3xl text-outline-dark"
+                      style={{ color: c.color }}
+                    >
+                      {c.text}
+                    </div>
+                  </div>
+                ))}
+
+                {/* Level Up Toast Banner */}
+                {levelBanner !== null && (
+                  <div className="absolute inset-x-5 top-1/2 -translate-y-1/2 z-40 py-3 px-4 rounded-2xl bg-gradient-to-r from-[#2AC948]/95 via-[#2E9BF5]/95 to-[#A855F7]/95 border-2 border-[#F9D43A] shadow-[0_12px_28px_rgba(0,0,0,0.6)] text-center pointer-events-none animate-modal-pop">
+                    <div className="font-display font-bold text-xl sm:text-2xl text-white text-outline-dark">
+                      LEVEL {levelBanner} UNLOCKED!
+                    </div>
+                    <div className="text-[11px] font-extrabold text-[#FFF79A]">
+                      FASTER DROP • +50 BONUS COINS
                     </div>
                   </div>
                 )}
               </div>
-
-              {/* Line Clear Diamond/Square Stardust Canvas */}
-              <ParticleCanvas burst={burst} />
-
-              {/* Pure Visual Winning Celebration Overlay (No Popup / No Text) */}
-              {winCelebrate && (
-                <div
-                  aria-hidden="true"
-                  className="absolute inset-0 z-35 pointer-events-none overflow-hidden rounded-[10px]"
-                >
-                  <div
-                    className="absolute inset-0 animate-win-aura"
-                    style={{
-                      background:
-                        'radial-gradient(circle at 50% 50%, rgba(255,216,77,0.38) 0%, rgba(56,189,248,0.22) 45%, rgba(16,185,129,0.08) 76%, transparent 100%)',
-                    }}
-                  />
-
-                  <div
-                    className="absolute left-1/2 top-1/2 w-[88%] aspect-square rounded-full border-[3px] border-[#FFD84D]/90 shadow-[0_0_28px_rgba(255,216,77,0.72),inset_0_0_20px_rgba(128,242,252,0.55)] animate-win-ring"
-                  />
-
-                  <div
-                    className="absolute left-1/2 top-1/2 w-[88%] aspect-square rounded-full border-2 border-[#80F2FC]/90 shadow-[0_0_24px_rgba(128,242,252,0.75)] animate-win-ring-delayed"
-                  />
-
-                  <div
-                    className="absolute -inset-x-1/2 top-1/2 -translate-y-1/2 h-24 animate-win-sweep"
-                    style={{
-                      background:
-                        'linear-gradient(90deg, transparent 0%, rgba(255,216,77,0.16) 28%, rgba(255,255,255,0.52) 50%, rgba(128,242,252,0.2) 72%, transparent 100%)',
-                    }}
-                  />
-
-                  {WIN_SPARKLES.map((spark, idx) => (
-                    <svg
-                      key={idx}
-                      viewBox="0 0 24 24"
-                      width={spark.size}
-                      height={spark.size}
-                      style={
-                        {
-                          left: spark.left,
-                          top: spark.top,
-                          marginLeft: -spark.size / 2,
-                          marginTop: -spark.size / 2,
-                          color: spark.color,
-                          filter: `drop-shadow(0 0 8px ${spark.color})`,
-                          '--spark-delay': spark.delay,
-                        } as CSSProperties
-                      }
-                      className="absolute animate-win-sparkle"
-                    >
-                      <path
-                        fill="currentColor"
-                        d="M12 0L14.7 9.3L24 12L14.7 14.7L12 24L9.3 14.7L0 12L9.3 9.3Z"
-                      />
-                    </svg>
-                  ))}
-                </div>
-              )}
-
-              {/* Floating Score Callouts */}
-              {callouts.map((c) => (
-                <div
-                  key={c.id}
-                  style={{ left: `${c.xPercent}%`, top: `${c.yPercent}%` }}
-                  className="absolute z-40 pointer-events-none text-center animate-float-callout"
-                >
-                  {c.subtext && (
-                    <div className="font-display font-bold text-sm sm:text-base tracking-wider text-[#80F2FC] text-outline-dark whitespace-nowrap">
-                      {c.subtext}
-                    </div>
-                  )}
-                  <div
-                    className="font-display font-bold text-2xl sm:text-3xl text-outline-dark"
-                    style={{ color: c.color }}
-                  >
-                    {c.text}
-                  </div>
-                </div>
-              ))}
-
-              {/* Level Up Toast Banner */}
-              {levelBanner !== null && (
-                <div className="absolute inset-x-5 top-1/2 -translate-y-1/2 z-40 py-3 px-4 rounded-2xl bg-gradient-to-r from-[#2AC948]/95 via-[#2E9BF5]/95 to-[#A855F7]/95 border-2 border-[#F9D43A] shadow-[0_12px_28px_rgba(0,0,0,0.6)] text-center pointer-events-none animate-modal-pop">
-                  <div className="font-display font-bold text-xl sm:text-2xl text-white text-outline-dark">
-                    LEVEL {levelBanner} UNLOCKED!
-                  </div>
-                  <div className="text-[11px] font-extrabold text-[#FFF79A]">
-                    FASTER DROP • +50 BONUS COINS
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         </div>

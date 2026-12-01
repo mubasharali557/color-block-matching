@@ -31,50 +31,54 @@ const drawn = drawNextFromBag(bag);
 assert.ok(drawn.piece);
 assert.ok(drawn.nextBag.length >= 6);
 
-// 2. Empty 8x12 board gravity lands at bottom rows cleanly
+// 2. Empty 12x16 board gravity lands at bottom rows cleanly
 const empty = createEmptyBoard();
+assert.equal(BOARD_COLS, 12);
+assert.equal(BOARD_ROWS, 16);
 assert.equal(empty.length, BOARD_ROWS);
 assert.equal(empty[0].length, BOARD_COLS);
 
 const goldT = createPiece('T');
 assert.equal(goldT.color, 'yellow');
-assert.equal(computeLandingRow(empty, goldT, 0, 2), BOARD_ROWS - 2);
+assert.equal(computeLandingRow(empty, goldT, 0, 4), BOARD_ROWS - 2);
 
-// 3. Reference image T-cavity scenario: double line clear!
+// 3. T-cavity scenario: double line clear!
+const bottomRow = BOARD_ROWS - 1;
+const upperClearRow = BOARD_ROWS - 2;
+const overhangRow = BOARD_ROWS - 4;
 const cavityBoard = createEmptyBoard();
-// Bottom row 11: [green, red, red, red, blue, green, blue, blue] -> already full example, fill row 10 & 9 leaving exact T cavity at cols 2..4!
 for (let c = 0; c < BOARD_COLS; c++) {
-  if (c !== 3) cavityBoard[11][c] = 'red';
-  if (c < 2 || c > 4) cavityBoard[10][c] = 'green';
+  if (c !== 5) cavityBoard[bottomRow][c] = 'red';
+  if (c < 4 || c > 6) cavityBoard[upperClearRow][c] = 'green';
 }
-cavityBoard[11][3] = null; // T tip hole at (11, 3), T bar holes at (10, 2..4)
+cavityBoard[bottomRow][5] = null; // T tip hole at (bottomRow, 5), T bar holes at (upperClearRow, 4..6)
 
-const landingRow = computeLandingRow(cavityBoard, goldT, 0, 2);
-assert.equal(landingRow, 10);
-const preview = previewGhostAndClear(cavityBoard, goldT, 0, 2);
+const landingRow = computeLandingRow(cavityBoard, goldT, 0, 4);
+assert.equal(landingRow, upperClearRow);
+const preview = previewGhostAndClear(cavityBoard, goldT, 0, 4);
 assert.equal(preview.valid, true);
-assert.deepEqual(preview.willClearRows, [10, 11]);
+assert.deepEqual(preview.willClearRows, [upperClearRow, bottomRow]);
 
-const locked = lockPieceOntoBoard(cavityBoard, goldT, landingRow, 2);
+const locked = lockPieceOntoBoard(cavityBoard, goldT, landingRow, 4);
 assert.equal(locked.placePoints, 0);
-assert.deepEqual(locked.fullRows, [10, 11]);
+assert.deepEqual(locked.fullRows, [upperClearRow, bottomRow]);
 
 // Locking a block without forming a full line awards zero points
-const noLineLocked = lockPieceOntoBoard(empty, goldT, BOARD_ROWS - 2, 2);
+const noLineLocked = lockPieceOntoBoard(empty, goldT, BOARD_ROWS - 2, 4);
 assert.equal(noLineLocked.fullRows.length, 0);
 assert.equal(noLineLocked.placePoints, 0);
 assert.equal(clearFullRowsAndCollapse(noLineLocked.nextBoard, [], 1, 0).pointsEarned, 0);
 
-// Place an overhang marker in row 8 so we verify classic rigid row-collapse (row 8 shifts down by 2 to row 10)
-locked.nextBoard[8][0] = 'blue';
+// Place an overhang marker so we verify classic rigid row-collapse (shifts down by 2 rows)
+locked.nextBoard[overhangRow][0] = 'blue';
 const cleared = clearFullRowsAndCollapse(locked.nextBoard, locked.fullRows, 1, 0);
 assert.equal(cleared.clearedRowCount, 2);
 assert.equal(cleared.nextCombo, 1);
 assert.equal(cleared.pointsEarned, 350);
 assert.ok(cleared.coinsEarned > 0);
-assert.equal(cleared.nextBoard[10][0], 'blue');
-assert.equal(cleared.nextBoard[8][0], null);
-assert.equal(cleared.rowDropOffsets[10], 2);
+assert.equal(cleared.nextBoard[overhangRow + 2][0], 'blue');
+assert.equal(cleared.nextBoard[overhangRow][0], null);
+assert.equal(cleared.rowDropOffsets[overhangRow + 2], 2);
 
 // Single complete line awards 150 points (matching Score: 150 / 500 progression)
 const singleRowBoard = createEmptyBoard();
@@ -108,10 +112,10 @@ assert.ok(getFallSpeedForLevel(4) > getFallSpeedForLevel(1));
 
 // 7. Blast Hammer clears 3x3 zone cleanly
 const blastBoard = createEmptyBoard();
-blastBoard[10][3] = 'red';
-blastBoard[11][3] = 'green';
-blastBoard[11][4] = 'blue';
-const blast = applyBlastHammer(blastBoard, 11, 3);
+blastBoard[upperClearRow][5] = 'red';
+blastBoard[bottomRow][5] = 'green';
+blastBoard[bottomRow][6] = 'blue';
+const blast = applyBlastHammer(blastBoard, bottomRow, 5);
 assert.equal(blast.smashedCells.length, 3);
 assert.equal(findFullRows(blast.nextBoard).length, 0);
 

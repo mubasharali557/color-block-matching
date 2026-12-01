@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { BOARD_COLS, BOARD_ROWS } from '../game/engine';
 import type { ParticleBurstRequest } from '../game/types';
 import { BLOCK_META } from '../theme/palette';
 
@@ -53,8 +54,8 @@ export function ParticleCanvas({ burst }: ParticleCanvasProps) {
     if (!canvas) return;
     const rect = canvas.getBoundingClientRect();
     sizeRef.current = { width: rect.width, height: rect.height };
-    const cellW = rect.width / 8;
-    const cellH = rect.height / 12;
+    const cellW = rect.width / BOARD_COLS;
+    const cellH = rect.height / BOARD_ROWS;
 
     const perCell = burst.cells.length > 10 ? 7 : 10;
     for (const cell of burst.cells) {
