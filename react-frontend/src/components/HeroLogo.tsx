@@ -36,7 +36,7 @@ export function HeroLogo() {
         aria-hidden="true"
         decoding="async"
         style={{ '--base-rot': '-10deg', '--float-y': '-4px', '--dur': '3.4s', '--delay': '0s' } as CSSProperties}
-        className="absolute left-1 sm:left-2 top-[23%] w-9 h-9 sm:w-12 sm:h-12 z-20 drop-shadow-[0_4px_10px_rgba(249,212,58,0.55)] pointer-events-none animate-float-cluster"
+        className="absolute left-0 sm:left-1 top-[24%] w-9 h-9 sm:w-11 sm:h-11 z-20 drop-shadow-[0_4px_10px_rgba(249,212,58,0.55)] pointer-events-none animate-float-cluster"
       />
       <img
         src={ASSETS.iconStar}
@@ -44,14 +44,14 @@ export function HeroLogo() {
         aria-hidden="true"
         decoding="async"
         style={{ '--base-rot': '10deg', '--float-y': '-4px', '--dur': '3.7s', '--delay': '0.4s' } as CSSProperties}
-        className="absolute right-1 sm:right-2 top-[19%] w-10 h-10 sm:w-12 sm:h-12 z-20 drop-shadow-[0_4px_10px_rgba(249,212,58,0.55)] pointer-events-none animate-float-cluster"
+        className="absolute right-0 sm:right-1 top-[20%] w-9 h-9 sm:w-11 sm:h-11 z-20 drop-shadow-[0_4px_10px_rgba(249,212,58,0.55)] pointer-events-none animate-float-cluster"
       />
 
       <svg
-        viewBox="0 0 420 194"
+        viewBox="0 0 440 194"
         className="relative z-10 w-full h-auto drop-shadow-[0_10px_20px_rgba(14,76,168,0.45)]"
         role="img"
-        aria-label="PRISM DROP!"
+        aria-label="COLOR BLOCK"
       >
         <defs>
           <linearGradient id="gradPrism" x1="0" y1="0" x2="0" y2="1">
@@ -67,12 +67,12 @@ export function HeroLogo() {
         </defs>
 
         <text
-          x="210"
+          x="220"
           y="84"
           textAnchor="middle"
           fontFamily="Fredoka, Nunito, sans-serif"
           fontWeight="700"
-          fontSize="82"
+          fontSize="78"
           letterSpacing="3"
           fill="none"
           stroke="#F9D43A"
@@ -80,15 +80,15 @@ export function HeroLogo() {
           strokeLinejoin="round"
           opacity="0.28"
         >
-          PRISM
+          COLOR
         </text>
         <text
-          x="210"
+          x="220"
           y="84"
           textAnchor="middle"
           fontFamily="Fredoka, Nunito, sans-serif"
           fontWeight="700"
-          fontSize="82"
+          fontSize="78"
           letterSpacing="3"
           fill="url(#gradPrism)"
           stroke="#08103E"
@@ -96,16 +96,16 @@ export function HeroLogo() {
           strokeLinejoin="round"
           paintOrder="stroke fill"
         >
-          PRISM
+          COLOR
         </text>
 
         <text
-          x="212"
+          x="220"
           y="164"
           textAnchor="middle"
           fontFamily="Fredoka, Nunito, sans-serif"
           fontWeight="700"
-          fontSize="88"
+          fontSize="82"
           letterSpacing="3"
           fill="none"
           stroke="#2E9BF5"
@@ -113,15 +113,15 @@ export function HeroLogo() {
           strokeLinejoin="round"
           opacity="0.34"
         >
-          DROP!
+          BLOCK
         </text>
         <text
-          x="212"
+          x="220"
           y="164"
           textAnchor="middle"
           fontFamily="Fredoka, Nunito, sans-serif"
           fontWeight="700"
-          fontSize="88"
+          fontSize="82"
           letterSpacing="3"
           fill="url(#gradDrop)"
           stroke="#08103E"
@@ -129,7 +129,7 @@ export function HeroLogo() {
           strokeLinejoin="round"
           paintOrder="stroke fill"
         >
-          DROP!
+          BLOCK
         </text>
       </svg>
     </div>

@@ -184,7 +184,7 @@ export function FrontPage({
               type="button"
               onClick={onPlay}
               className="relative group cursor-pointer focus:outline-none play-cta-glow w-[184px] min-[390px]:w-[202px] sm:w-[214px] [@media(max-height:650px)]:w-[166px] aspect-[440/248] flex flex-col items-center justify-center hover:scale-[1.04] hover:-translate-y-0.5 active:scale-95 active:translate-y-0.5"
-              aria-label="Play Prism Drop"
+              aria-label="Play Color Block"
             >
               <img
                 src={ASSETS.btnPlay}
