@@ -90,7 +90,9 @@ assert.equal(vertI.rows, 4);
 assert.equal(vertI.cols, 1);
 
 const kickRes = tryRotateWithKicks(empty, vertI, 3, BOARD_COLS - 1, 1);
-assert.ok(kickRes !== null);
+if (!kickRes) {
+  assert.fail('Expected wall kick rotation to succeed');
+}
 assert.equal(kickRes.piece.cols, 4);
 assert.equal(canPlacePiece(empty, kickRes.piece, kickRes.row, kickRes.col), true);
 
