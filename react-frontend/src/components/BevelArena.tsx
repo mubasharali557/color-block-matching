@@ -236,10 +236,10 @@ interface SimState {
   usedHoldThisTurn: boolean;
   active: ActiveFallingState | null;
   score: number;
+  stageScore: number;
   lines: number;
   stage: number;
   stageLines: number;
-  winningPoints: number;
   isStageWon: boolean;
   combo: number;
   maxCombo: number;
@@ -253,12 +253,13 @@ interface SimState {
 interface StageWinSummary {
   stage: number;
   title: string;
-  pointsEarned: number;
+  stageScore: number;
+  targetScore: number;
   coinsEarned: number;
   totalScore: number;
-  totalWinningPoints: number;
   nextStage: number;
   nextTitle: string;
+  nextTargetScore: number;
   linesInStage: number;
   isNewUnlock: boolean;
 }
@@ -269,7 +270,7 @@ interface BevelArenaProps {
   progress: PlayerProgress;
   initialStage?: number;
   unlockedStage?: number;
-  onStageUnlocked?: (nextUnlockedStage: number, stageWinPoints: number) => void;
+  onStageUnlocked?: (nextUnlockedStage: number) => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
   onRecordProgress: (delta: {
     score: number;
@@ -326,10 +327,9 @@ export function BevelArena({
   );
 
   const [score, setScore] = useState(0);
+  const [stageScore, setStageScore] = useState(0);
   const [linesCount, setLinesCount] = useState(0);
   const [stage, setStage] = useState(() => Math.max(1, initialStage));
-  const [stageLines, setStageLines] = useState(0);
-  const [winningPoints, setWinningPoints] = useState(0);
   const [stageWin, setStageWin] = useState<StageWinSummary | null>(null);
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
@@ -375,10 +375,10 @@ export function BevelArena({
     usedHoldThisTurn: false,
     active: activePiece,
     score: 0,
+    stageScore: 0,
     lines: 0,
     stage: Math.max(1, initialStage),
     stageLines: 0,
-    winningPoints: 0,
     isStageWon: false,
     combo: 0,
     maxCombo: 0,
@@ -537,10 +537,6 @@ export function BevelArena({
       setLandedPulseKeys(pulseSet);
       scheduleTimer(() => setLandedPulseKeys(new Set()), 150);
 
-      const afterPlaceScore = sim.score + locked.placePoints;
-      sim.score = afterPlaceScore;
-      setScore(afterPlaceScore);
-
       if (locked.fullRows.length > 0) {
         sim.isResolving = true;
         setLockedRowSet(new Set(locked.fullRows));
@@ -559,20 +555,19 @@ export function BevelArena({
           triggerShake();
 
           const stageCfg = getStageConfig(sim.stage);
+          const nextStageScore = sim.stageScore + cleared.pointsEarned;
+          const totalScore = sim.score + cleared.pointsEarned;
+          const totalLines = sim.lines + cleared.clearedRowCount;
           const nextStageLines = sim.stageLines + cleared.clearedRowCount;
           const completedStageNow =
-            !sim.isStageWon && isStageCompleted(sim.stage, nextStageLines);
-          const winBonusPoints = completedStageNow ? stageCfg.winPointsReward : 0;
+            !sim.isStageWon && isStageCompleted(sim.stage, nextStageScore);
           const winBonusCoins = completedStageNow ? stageCfg.winCoinsReward : 0;
-          const totalScore = afterPlaceScore + cleared.pointsEarned + winBonusPoints;
-          const totalLines = sim.lines + cleared.clearedRowCount;
-          const nextWinningPoints = sim.winningPoints + winBonusPoints;
           const bestCombo = Math.max(sim.maxCombo, cleared.nextCombo);
 
           sim.score = totalScore;
+          sim.stageScore = nextStageScore;
           sim.lines = totalLines;
           sim.stageLines = nextStageLines;
-          sim.winningPoints = nextWinningPoints;
           sim.combo = cleared.nextCombo;
           sim.maxCombo = bestCombo;
           sim.board = cleared.nextBoard;
@@ -583,9 +578,8 @@ export function BevelArena({
           }
 
           setScore(totalScore);
+          setStageScore(nextStageScore);
           setLinesCount(totalLines);
-          setStageLines(nextStageLines);
-          setWinningPoints(nextWinningPoints);
           setCombo(cleared.nextCombo);
           setMaxCombo(bestCombo);
           setRowDropOffsets(cleared.rowDropOffsets);
@@ -606,24 +600,25 @@ export function BevelArena({
 
           syncStats(
             totalScore,
-            locked.placePoints + cleared.pointsEarned + winBonusPoints,
+            cleared.pointsEarned,
             cleared.coinsEarned + winBonusCoins,
             cleared.clearedRowCount,
           );
 
           if (completedStageNow) {
-            onStageUnlockedRef.current?.(sim.stage + 1, winBonusPoints);
-            pushCallout('YOU WIN!', '#FFD84D', `+${winBonusPoints} WIN PTS`);
+            onStageUnlockedRef.current?.(sim.stage + 1);
+            pushCallout('YOU WIN!', '#FFD84D', 'STAGE COMPLETED!');
             const nextCfg = getStageConfig(sim.stage + 1);
             const summary: StageWinSummary = {
               stage: sim.stage,
               title: stageCfg.title,
-              pointsEarned: stageCfg.winPointsReward,
+              stageScore: nextStageScore,
+              targetScore: stageCfg.targetScore,
               coinsEarned: stageCfg.winCoinsReward,
               totalScore,
-              totalWinningPoints: nextWinningPoints,
               nextStage: nextCfg.stage,
               nextTitle: nextCfg.title,
+              nextTargetScore: nextCfg.targetScore,
               linesInStage: nextStageLines,
               isNewUnlock: sim.stage + 1 > unlockedStageRef.current,
             };
@@ -647,7 +642,6 @@ export function BevelArena({
       } else {
         sim.combo = 0;
         setCombo(0);
-        syncStats(afterPlaceScore, locked.placePoints, 0);
         spawnPieceFromNext(locked.nextBoard);
       }
     },
@@ -739,11 +733,6 @@ export function BevelArena({
     );
     if (!preview.valid) return;
 
-    const dist = Math.max(0, preview.dropRow - sim.active.row);
-    if (dist > 0) {
-      sim.score += dist * 2;
-      setScore(sim.score);
-    }
     lockActivePieceAt(sim.active.piece, preview.dropRow, sim.active.col);
   }, [paused, gameOver, hammerMode, lockActivePieceAt]);
 
@@ -805,10 +794,10 @@ export function BevelArena({
       usedHoldThisTurn: false,
       active: spawned,
       score: prevSim.score,
+      stageScore: 0,
       lines: prevSim.lines,
       stage: nextStageNum,
       stageLines: 0,
-      winningPoints: prevSim.winningPoints,
       isStageWon: false,
       combo: 0,
       maxCombo: prevSim.maxCombo,
@@ -825,7 +814,7 @@ export function BevelArena({
     setActivePiece(spawned);
     setCombo(0);
     setStage(nextStageNum);
-    setStageLines(0);
+    setStageScore(0);
     setStageWin(null);
     setFreeSwapLeft(1);
     setPaused(false);
@@ -837,7 +826,11 @@ export function BevelArena({
     setSoftDropActive(false);
 
     const nextCfg = getStageConfig(nextStageNum);
-    pushCallout(`STAGE ${nextStageNum}`, '#80F2FC', `GOAL: ${nextCfg.targetLines} LINES`);
+    pushCallout(
+      `STAGE ${nextStageNum}`,
+      '#80F2FC',
+      `TARGET: ${nextCfg.targetScore.toLocaleString()} PTS`,
+    );
   }, [clearAllTimers, pushCallout, stageWin]);
 
   // 60 FPS GPU-composited falling loop
@@ -899,10 +892,6 @@ export function BevelArena({
           }
 
           if (rowChanged) {
-            if (sim.softDropping) {
-              sim.score += 1;
-              setScore(sim.score);
-            }
             sim.active = { ...cur };
             setActivePiece(sim.active);
           }
@@ -1039,10 +1028,10 @@ export function BevelArena({
       usedHoldThisTurn: false,
       active: spawned,
       score: 0,
+      stageScore: 0,
       lines: 0,
       stage: resetStage,
       stageLines: 0,
-      winningPoints: 0,
       isStageWon: false,
       combo: 0,
       maxCombo: 0,
@@ -1058,10 +1047,9 @@ export function BevelArena({
     setHeldPiece(null);
     setActivePiece(spawned);
     setScore(0);
+    setStageScore(0);
     setLinesCount(0);
     setStage(resetStage);
-    setStageLines(0);
-    setWinningPoints(0);
     setStageWin(null);
     setCombo(0);
     setMaxCombo(0);
@@ -1089,7 +1077,7 @@ export function BevelArena({
     pushCallout('BLAST!', '#80F2FC', `${smashed.smashedCells.length} BLOCKS`);
     onRecordProgress({
       score: simRef.current.score,
-      xpEarned: smashed.smashedCells.length * 15,
+      xpEarned: 0,
       coinsEarned: 0,
       hammersDelta: -1,
     });
@@ -1142,8 +1130,11 @@ export function BevelArena({
   const xpPercent = Math.min(100, Math.round((progress.xp / xpTarget) * 100));
   const displayHighScore = Math.max(progress.highScore, score);
   const stageCfg = getStageConfig(stage);
-  const stageRemainingLines = Math.max(0, stageCfg.targetLines - stageLines);
-  const stageProgressPercent = Math.min(100, Math.round((stageLines / stageCfg.targetLines) * 100));
+  const stageRemainingPoints = Math.max(0, stageCfg.targetScore - stageScore);
+  const stageProgressPercent = Math.min(
+    100,
+    Math.round((stageScore / stageCfg.targetScore) * 100),
+  );
   const speedMultiplier = (
     getFallSpeedForLevel(progress.level, stage) / getFallSpeedForLevel(1, 1)
   ).toFixed(1);
@@ -1269,9 +1260,14 @@ export function BevelArena({
               <span className="text-[9px] sm:text-[10px] font-extrabold uppercase tracking-wider text-[#9BB4E8]">
                 SCORE
               </span>
-              <span className="font-display font-bold text-xl sm:text-2xl text-white tabular-nums">
-                {score.toLocaleString()}
+              <span className="font-display font-bold text-base sm:text-xl text-white tabular-nums whitespace-nowrap">
+                {stageScore.toLocaleString()} / {stageCfg.targetScore.toLocaleString()}
               </span>
+              {score > stageScore && (
+                <span className="text-[9px] font-bold text-[#8FA8E6] tabular-nums mt-0.5">
+                  Run: {score.toLocaleString()}
+                </span>
+              )}
             </div>
 
             <div className="flex flex-col items-center leading-none">
@@ -1309,7 +1305,7 @@ export function BevelArena({
           </div>
         </header>
 
-        {/* Stage Goal, Winning Points & Level Strip */}
+        {/* Stage Target Score Progress & Level Strip */}
         <div className="w-full flex flex-col gap-1 px-0.5 shrink-0">
           <div className="w-full flex items-center justify-between gap-2">
             <div className="flex items-center gap-1.5 flex-1 min-w-0">
@@ -1319,22 +1315,20 @@ export function BevelArena({
               <span className="hidden sm:inline text-[10px] font-bold text-[#BFD2FF] truncate">
                 {stageCfg.title}
               </span>
-              <div className="flex-1 min-w-[56px] h-2 rounded-full bg-[#0A0F3B] border border-white/15 overflow-hidden">
+              <div className="flex-1 min-w-[44px] h-2 rounded-full bg-[#0A0F3B] border border-white/15 overflow-hidden">
                 <div
                   className="h-full rounded-full bg-gradient-to-r from-[#34D399] via-[#80F2FC] to-[#FFD84D] transition-all duration-300"
                   style={{ width: `${stageProgressPercent}%` }}
                 />
               </div>
-              <span className="text-[10px] font-extrabold text-white tabular-nums shrink-0">
-                {stageLines}/{stageCfg.targetLines}
-              </span>
             </div>
 
             <span
-              title={`Earn +${stageCfg.winPointsReward} Winning Points (${stageRemainingLines} lines left)`}
-              className="px-2 py-0.5 rounded-full bg-[#F9D43A]/15 border border-[#F9D43A]/55 text-[10px] font-black text-[#FFD84D] flex items-center gap-1 shrink-0"
+              title={`${stageRemainingPoints.toLocaleString()} points needed to complete Stage ${stage}`}
+              className="px-2 py-0.5 rounded-full bg-[#F9D43A]/15 border border-[#F9D43A]/55 text-[10px] font-black text-[#FFD84D] flex items-center gap-1 tabular-nums shrink-0 whitespace-nowrap"
             >
-              <Trophy className="w-2.5 h-2.5" /> +{stageCfg.winPointsReward}
+              <Trophy className="w-2.5 h-2.5" /> Score: {stageScore.toLocaleString()} /{' '}
+              {stageCfg.targetScore.toLocaleString()}
             </span>
           </div>
 
@@ -1352,11 +1346,6 @@ export function BevelArena({
             </div>
 
             <div className="flex items-center gap-1.5">
-              {winningPoints > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-[#20BF49]/18 border border-[#5DF07E]/45 text-[9.5px] font-black text-[#8CF7A6]">
-                  WIN {winningPoints.toLocaleString()}
-                </span>
-              )}
               <span className="px-2 py-0.5 rounded-full bg-[#131C5E]/90 border border-white/15 text-[9.5px] font-extrabold text-[#B7CCFA]">
                 {speedMultiplier}× SPD
               </span>
@@ -1759,15 +1748,15 @@ export function BevelArena({
             <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-[#090F33]/90 border border-white/15 p-3.5">
               <div className="rounded-xl bg-white/5 px-2.5 py-2">
                 <div className="text-[10px] font-extrabold uppercase text-[#98B4EE]">
-                  Winning Points
+                  Stage Score
                 </div>
-                <div className="font-display font-bold text-xl text-[#84F044]">
-                  +{stageWin.pointsEarned.toLocaleString()}
+                <div className="font-display font-bold text-lg text-[#84F044] tabular-nums">
+                  {stageWin.stageScore.toLocaleString()} / {stageWin.targetScore.toLocaleString()}
                 </div>
               </div>
               <div className="rounded-xl bg-white/5 px-2.5 py-2">
                 <div className="text-[10px] font-extrabold uppercase text-[#F9D43A]">
-                  Bonus Coins
+                  Stage Coins
                 </div>
                 <div className="font-display font-bold text-xl text-[#FFD84D] flex items-center justify-center gap-1">
                   <Coins className="w-4 h-4" /> +{stageWin.coinsEarned}
@@ -1775,7 +1764,7 @@ export function BevelArena({
               </div>
               <div className="rounded-xl bg-white/5 px-2.5 py-2">
                 <div className="text-[10px] font-extrabold uppercase text-[#98B4EE]">
-                  Total Score
+                  Run Score
                 </div>
                 <div className="font-display font-bold text-lg text-white tabular-nums">
                   {stageWin.totalScore.toLocaleString()}
@@ -1783,10 +1772,10 @@ export function BevelArena({
               </div>
               <div className="rounded-xl bg-white/5 px-2.5 py-2">
                 <div className="text-[10px] font-extrabold uppercase text-[#80F2FC]">
-                  Next Stage
+                  Next Target
                 </div>
                 <div className="font-display font-bold text-sm text-[#80F2FC] truncate">
-                  Stage {stageWin.nextStage} &middot; {stageWin.nextTitle}
+                  Stage {stageWin.nextStage} &middot; {stageWin.nextTargetScore.toLocaleString()}
                 </div>
               </div>
             </div>
@@ -1829,7 +1818,8 @@ export function BevelArena({
                 GAME OVER
               </h2>
               <p className="text-xs font-semibold text-[#B4C6F0] mt-1">
-                Stage {stage} &bull; Win Pts: {winningPoints.toLocaleString()} &bull; Lines: {linesCount} &bull; Max Streak: &times;{maxCombo}
+                Stage {stage} &bull; Score: {stageScore.toLocaleString()} /{' '}
+                {stageCfg.targetScore.toLocaleString()} &bull; Lines: {linesCount} &bull; Max Streak: &times;{maxCombo}
               </p>
             </div>
 

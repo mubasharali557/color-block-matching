@@ -65,8 +65,7 @@ export function drawNextFromBag(bag: TetrominoPiece[]): {
 export interface StageConfig {
   stage: number;
   title: string;
-  targetLines: number;
-  winPointsReward: number;
+  targetScore: number;
   winCoinsReward: number;
 }
 
@@ -80,29 +79,26 @@ const STAGE_TITLES = [
   'Cosmic Grid',
 ];
 
+const STAGE_TARGET_SCORES = [500, 900, 1400, 2000, 2700, 3500, 4400];
+const STAGE_COIN_REWARDS = [35, 50, 70, 90, 115, 140, 170];
+
 export function getStageConfig(stage: number): StageConfig {
   const s = Math.max(1, Math.floor(stage));
   const title = STAGE_TITLES[s - 1] ?? `Prism Master ${s}`;
-  if (s === 1) {
-    return { stage: 1, title, targetLines: 5, winPointsReward: 500, winCoinsReward: 35 };
-  }
-  if (s === 2) {
-    return { stage: 2, title, targetLines: 8, winPointsReward: 800, winCoinsReward: 50 };
-  }
-  if (s === 3) {
-    return { stage: 3, title, targetLines: 10, winPointsReward: 1200, winCoinsReward: 70 };
-  }
+  const targetScore =
+    STAGE_TARGET_SCORES[s - 1] ?? 4400 + (s - STAGE_TARGET_SCORES.length) * 1000;
+  const winCoinsReward =
+    STAGE_COIN_REWARDS[s - 1] ?? 170 + (s - STAGE_COIN_REWARDS.length) * 25;
   return {
     stage: s,
     title,
-    targetLines: Math.min(24, 10 + (s - 3) * 2),
-    winPointsReward: 1200 + (s - 3) * 450,
-    winCoinsReward: 70 + (s - 3) * 20,
+    targetScore,
+    winCoinsReward,
   };
 }
 
-export function isStageCompleted(stage: number, stageLinesCleared: number): boolean {
-  return stageLinesCleared >= getStageConfig(stage).targetLines;
+export function isStageCompleted(stage: number, stageScore: number): boolean {
+  return stageScore >= getStageConfig(stage).targetScore;
 }
 
 /**
@@ -273,7 +269,8 @@ export function lockPieceOntoBoard(
   return {
     nextBoard,
     fullRows: findFullRows(nextBoard),
-    placePoints: piece.cells.length * 10,
+    // Players earn points exclusively by completing full lines, never when individual blocks land.
+    placePoints: 0,
   };
 }
 
@@ -287,7 +284,7 @@ export interface ClearRowsOutcome {
   nextCombo: number;
 }
 
-const LINE_CLEAR_BASE_POINTS = [0, 100, 300, 500, 800];
+const LINE_CLEAR_BASE_POINTS = [0, 150, 350, 600, 1000];
 
 /**
  * Clears completed horizontal rows and shifts all upper rows cleanly downward
@@ -296,7 +293,7 @@ const LINE_CLEAR_BASE_POINTS = [0, 100, 300, 500, 800];
 export function clearFullRowsAndCollapse(
   board: BoardGrid,
   fullRows: number[],
-  level: number,
+  _level: number,
   currentCombo: number,
 ): ClearRowsOutcome {
   if (fullRows.length === 0) {
@@ -342,8 +339,8 @@ export function clearFullRowsAndCollapse(
 
   const count = Math.min(4, fullRows.length);
   const nextCombo = currentCombo + 1;
-  const basePts = (LINE_CLEAR_BASE_POINTS[count] ?? count * 250) * Math.max(1, level);
-  const comboBonus = nextCombo > 1 ? (nextCombo - 1) * 75 : 0;
+  const basePts = LINE_CLEAR_BASE_POINTS[count] ?? count * 250;
+  const comboBonus = nextCombo > 1 ? (nextCombo - 1) * 50 : 0;
   const coinsEarned = fullRows.length * 6 + (fullRows.length >= 2 ? fullRows.length * 3 : 0) + (nextCombo > 1 ? 5 : 0);
 
   return {

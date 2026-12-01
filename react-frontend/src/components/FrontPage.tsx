@@ -1,6 +1,5 @@
-import { ChevronLeft, ChevronRight, Coins, Lock, Plus, Trophy } from 'lucide-react';
-import { getStageConfig } from '../game/engine';
-import { xpRequiredForLevel } from '../game/engine';
+import { ChevronLeft, ChevronRight, Coins, Lock, Plus } from 'lucide-react';
+import { getStageConfig, xpRequiredForLevel } from '../game/engine';
 import type { PlayerProgress, UserAccount } from '../game/types';
 import { ASSETS } from '../theme/palette';
 import { AvatarBadge } from './AvatarBadge';
@@ -16,7 +15,6 @@ interface FrontPageProps {
   dailyAvailable: boolean;
   unlockedStage: number;
   selectedStage: number;
-  winningPointsTotal: number;
   onSelectStage: (stage: number) => void;
   onPlay: () => void;
   onOpenModal: (modal: ActiveModal) => void;
@@ -28,7 +26,6 @@ export function FrontPage({
   dailyAvailable,
   unlockedStage,
   selectedStage,
-  winningPointsTotal,
   onSelectStage,
   onPlay,
   onOpenModal,
@@ -160,8 +157,8 @@ export function FrontPage({
             </div>
           </div>
 
-          {/* Stage Selector & Winning Points Card */}
-          <div className="mt-2.5 w-full max-w-[320px] rounded-2xl bg-[#101A3C]/90 border border-[#5D7BE0]/40 px-3 py-2 shadow-[0_10px_24px_rgba(0,0,0,0.42)] backdrop-blur-md">
+          {/* Compact Stage Selector (no scoring displayed on front page) */}
+          <div className="mt-2.5 w-full max-w-[300px] rounded-2xl bg-[#101A3C]/90 border border-[#5D7BE0]/40 px-3 py-2 shadow-[0_10px_24px_rgba(0,0,0,0.42)] backdrop-blur-md">
             <div className="flex items-center justify-between gap-2">
               <button
                 type="button"
@@ -177,8 +174,8 @@ export function FrontPage({
                 <span className="font-display font-extrabold text-[13px] tracking-wider text-[#90EEFF] uppercase truncate">
                   STAGE {stageCfg.stage} &middot; {stageCfg.title}
                 </span>
-                <span className="text-[10.5px] text-[#B8CCF5] font-semibold">
-                  Goal: {stageCfg.targetLines} Lines &bull; Win +{stageCfg.winPointsReward} Pts
+                <span className="text-[10px] text-[#98B4EC] font-semibold">
+                  Unlocked: Stage {unlockedStage}
                 </span>
               </div>
 
@@ -195,16 +192,6 @@ export function FrontPage({
                   <Lock className="w-3.5 h-3.5 text-[#F6B94D]" />
                 )}
               </button>
-            </div>
-
-            <div className="mt-1.5 pt-1.5 border-t border-white/10 flex items-center justify-between text-[10.5px] font-bold">
-              <span className="text-[#8FB0EC]">
-                Unlocked: Stage {unlockedStage}
-              </span>
-              <span className="flex items-center gap-1 text-[#FFD84D]">
-                <Trophy className="w-3 h-3" />
-                {winningPointsTotal.toLocaleString()} Win Pts
-              </span>
             </div>
           </div>
         </div>

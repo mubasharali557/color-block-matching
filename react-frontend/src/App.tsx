@@ -32,13 +32,11 @@ const STAGE_STORAGE_PREFIX = 'prism_stage_state_';
 interface StoredStageState {
   unlockedStage: number;
   selectedStage: number;
-  winningPointsTotal: number;
 }
 
 const DEFAULT_STAGE_STATE: StoredStageState = {
   unlockedStage: 1,
   selectedStage: 1,
-  winningPointsTotal: 0,
 };
 
 function loadStageState(userId: string): StoredStageState {
@@ -49,8 +47,7 @@ function loadStageState(userId: string): StoredStageState {
     const unlockedStage = Math.max(1, Math.floor(Number(parsed.unlockedStage) || 1));
     const selectedRaw = Math.max(1, Math.floor(Number(parsed.selectedStage) || unlockedStage));
     const selectedStage = Math.min(selectedRaw, unlockedStage);
-    const winningPointsTotal = Math.max(0, Math.floor(Number(parsed.winningPointsTotal) || 0));
-    return { unlockedStage, selectedStage, winningPointsTotal };
+    return { unlockedStage, selectedStage };
   } catch {
     return DEFAULT_STAGE_STATE;
   }
@@ -246,13 +243,12 @@ export function App() {
   );
 
   const handleStageUnlocked = useCallback(
-    (nextUnlockedStage: number, stageWinPoints: number) => {
+    (nextUnlockedStage: number) => {
       setStageState((prev) => {
         const unlockedStage = Math.max(prev.unlockedStage, nextUnlockedStage);
         const next: StoredStageState = {
           unlockedStage,
           selectedStage: nextUnlockedStage,
-          winningPointsTotal: prev.winningPointsTotal + Math.max(0, stageWinPoints),
         };
         if (user) saveStageState(user.id, next);
         return next;
@@ -483,7 +479,6 @@ export function App() {
             dailyAvailable={dailyAvailable}
             unlockedStage={stageState.unlockedStage}
             selectedStage={stageState.selectedStage}
-            winningPointsTotal={stageState.winningPointsTotal}
             onSelectStage={handleSelectStage}
             onPlay={() => {
               soundEngine.playClick();

@@ -56,18 +56,31 @@ assert.equal(preview.valid, true);
 assert.deepEqual(preview.willClearRows, [10, 11]);
 
 const locked = lockPieceOntoBoard(cavityBoard, goldT, landingRow, 2);
+assert.equal(locked.placePoints, 0);
 assert.deepEqual(locked.fullRows, [10, 11]);
+
+// Locking a block without forming a full line awards zero points
+const noLineLocked = lockPieceOntoBoard(empty, goldT, BOARD_ROWS - 2, 2);
+assert.equal(noLineLocked.fullRows.length, 0);
+assert.equal(noLineLocked.placePoints, 0);
+assert.equal(clearFullRowsAndCollapse(noLineLocked.nextBoard, [], 1, 0).pointsEarned, 0);
 
 // Place an overhang marker in row 8 so we verify classic rigid row-collapse (row 8 shifts down by 2 to row 10)
 locked.nextBoard[8][0] = 'blue';
 const cleared = clearFullRowsAndCollapse(locked.nextBoard, locked.fullRows, 1, 0);
 assert.equal(cleared.clearedRowCount, 2);
 assert.equal(cleared.nextCombo, 1);
-assert.ok(cleared.pointsEarned >= 300);
+assert.equal(cleared.pointsEarned, 350);
 assert.ok(cleared.coinsEarned > 0);
 assert.equal(cleared.nextBoard[10][0], 'blue');
 assert.equal(cleared.nextBoard[8][0], null);
 assert.equal(cleared.rowDropOffsets[10], 2);
+
+// Single complete line awards 150 points (matching Score: 150 / 500 progression)
+const singleRowBoard = createEmptyBoard();
+for (let c = 0; c < BOARD_COLS; c++) singleRowBoard[BOARD_ROWS - 1][c] = 'red';
+const singleCleared = clearFullRowsAndCollapse(singleRowBoard, [BOARD_ROWS - 1], 1, 0);
+assert.equal(singleCleared.pointsEarned, 150);
 
 // 4. Rotation & horizontal wall kick near right border
 const blueI = createPiece('I'); // 1x4 horizontal
@@ -100,15 +113,17 @@ const blast = applyBlastHammer(blastBoard, 11, 3);
 assert.equal(blast.smashedCells.length, 3);
 assert.equal(findFullRows(blast.nextBoard).length, 0);
 
-// 8. Stage progression, winning points rewards, and next-stage speed scaling
+// 8. Stage progression, gradual target scores, and next-stage speed scaling
 const s1 = getStageConfig(1);
 const s2 = getStageConfig(2);
+const s3 = getStageConfig(3);
 assert.equal(s1.stage, 1);
-assert.equal(s1.targetLines, 5);
-assert.equal(s1.winPointsReward, 500);
-assert.ok(s2.winPointsReward > s1.winPointsReward);
-assert.equal(isStageCompleted(1, 4), false);
-assert.equal(isStageCompleted(1, 5), true);
+assert.equal(s1.targetScore, 500);
+assert.ok(s2.targetScore > s1.targetScore);
+assert.ok(s3.targetScore > s2.targetScore);
+assert.equal(isStageCompleted(1, 150), false);
+assert.equal(isStageCompleted(1, 499), false);
+assert.equal(isStageCompleted(1, 500), true);
 assert.ok(getFallSpeedForLevel(1, 3) > getFallSpeedForLevel(1, 1));
 
 console.log('ALL_NEW_BEVEL_TETROMINO_ENGINE_TESTS_PASSED');
