@@ -32,44 +32,52 @@ try {
   const unauth = await api('/api/auth/me');
   assert.equal(unauth.status, 401);
 
-  // 2. Field validation on register
-  const badEmail = await api('/api/auth/register', {
+  // 2. Field validation on register (Player Name + 6-digit numeric code, no email)
+  const badName = await api('/api/auth/register', {
     method: 'POST',
-    body: { name: 'Alice', email: 'not-an-email', password: 'password123' },
+    body: { playerName: 'A', code: '123456' },
   });
-  assert.equal(badEmail.status, 400);
+  assert.equal(badName.status, 400);
 
-  const shortPass = await api('/api/auth/register', {
+  const nonDigitCode = await api('/api/auth/register', {
     method: 'POST',
-    body: { name: 'Alice', email: 'alice@example.com', password: '123' },
+    body: { playerName: 'Alice', code: 'abcdef' },
   });
-  assert.equal(shortPass.status, 400);
+  assert.equal(nonDigitCode.status, 400);
 
-  // 3. Register User A (Alice) & verify password is salted/hashed (never plain-text)
+  const shortCode = await api('/api/auth/register', {
+    method: 'POST',
+    body: { playerName: 'Alice', code: '123' },
+  });
+  assert.equal(shortCode.status, 400);
+
+  // 3. Register User A (Alice) & verify 6-digit code is salted/hashed (never plain-text) and email is absent
   const regA = await api('/api/auth/register', {
     method: 'POST',
-    body: { name: 'Alice', email: 'Alice@Example.com', password: 'secret123', avatarId: 'ruby' },
+    body: { playerName: 'Alice', code: '123456', avatarId: 'ruby' },
   });
   assert.equal(regA.status, 201);
   assert.ok(regA.cookie);
-  assert.equal(regA.data.user.email, 'alice@example.com');
+  assert.equal(regA.data.user.name, 'Alice');
+  assert.equal(regA.data.user.username, 'alice');
+  assert.equal(regA.data.user.email, undefined);
   assert.equal(regA.data.playerData.coins, 250);
 
-  const rawUserRow = db.prepare('SELECT password_hash FROM users WHERE email = ?').get('alice@example.com');
+  const rawUserRow = db.prepare('SELECT password_hash FROM users WHERE username = ?').get('alice');
   assert.ok(rawUserRow.password_hash.includes(':'));
-  assert.equal(rawUserRow.password_hash.includes('secret123'), false);
+  assert.equal(rawUserRow.password_hash.includes('123456'), false);
 
-  // Duplicate email rejected
+  // Duplicate Player Name rejected
   const dup = await api('/api/auth/register', {
     method: 'POST',
-    body: { name: 'Alice Two', email: 'alice@example.com', password: 'secret123' },
+    body: { playerName: 'alice', code: '123456' },
   });
   assert.equal(dup.status, 409);
 
   // 4. Register User B (Bob) & verify strict account isolation
   const regB = await api('/api/auth/register', {
     method: 'POST',
-    body: { name: 'Bob', email: 'bob@example.com', password: 'bobpassword', avatarId: 'emerald' },
+    body: { playerName: 'Bob', code: '654321', avatarId: 'emerald' },
   });
   assert.equal(regB.status, 201);
   const aliceCookie = regA.cookie;
@@ -134,16 +142,16 @@ try {
   const afterLogout = await api('/api/auth/me', { cookie: aliceCookie });
   assert.equal(afterLogout.status, 401);
 
-  // 8. Re-login restores Alice's persisted data
+  // 8. Re-login with Player Name & 6-digit code restores Alice's persisted data
   const badLogin = await api('/api/auth/login', {
     method: 'POST',
-    body: { email: 'alice@example.com', password: 'wrongpassword' },
+    body: { playerName: 'Alice', code: '999999' },
   });
   assert.equal(badLogin.status, 401);
 
   const loginA = await api('/api/auth/login', {
     method: 'POST',
-    body: { email: 'alice@example.com', password: 'secret123' },
+    body: { playerName: 'Alice', code: '123456' },
   });
   assert.equal(loginA.status, 200);
   assert.equal(loginA.data.playerData.highScore, 650);

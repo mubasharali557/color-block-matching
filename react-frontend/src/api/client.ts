@@ -47,13 +47,13 @@ export const apiClient = {
   getMe() {
     return requestJson<AuthSessionResponse>('/api/auth/me');
   },
-  register(payload: { name: string; email: string; password: string; avatarId: AvatarId }) {
+  register(payload: { playerName: string; code: string; avatarId: AvatarId }) {
     return requestJson<AuthSessionResponse>('/api/auth/register', {
       method: 'POST',
       body: JSON.stringify(payload),
     });
   },
-  login(payload: { email: string; password: string }) {
+  login(payload: { playerName: string; code: string }) {
     return requestJson<AuthSessionResponse>('/api/auth/login', {
       method: 'POST',
       body: JSON.stringify(payload),

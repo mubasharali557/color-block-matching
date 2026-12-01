@@ -61,29 +61,29 @@ try {
   const health = await fetch(`${baseUrl}/api/index?__path=health`).then((r) => r.json());
   assert.equal(health.ok, true);
 
-  // 2. Register user through browser cookie jar
+  // 2. Register user through browser cookie jar using Player Name + 6-digit code
   const browser = createBrowserClient();
   const reg = await browser('/api/index?__path=auth/register', {
     method: 'POST',
     body: {
-      name: 'Mubashar',
-      email: 'alimubasharali931@gmail.com',
-      password: '11223344',
+      playerName: 'Mubashar',
+      code: '112233',
       avatarId: 'ruby',
     },
   });
   assert.equal(reg.status, 201);
   assert.equal(reg.data.user.name, 'Mubashar');
+  assert.equal(reg.data.user.username, 'mubashar');
+  assert.equal(reg.data.user.email, undefined);
   assert.equal(reg.data.playerData.coins, 250);
   assert.ok(reg.data.token);
 
-  // 3. Duplicate registration rejected
+  // 3. Duplicate player name rejected
   const dup = await browser('/api/auth/register', {
     method: 'POST',
     body: {
-      name: 'Mubashar',
-      email: 'alimubasharali931@gmail.com',
-      password: '11223344',
+      playerName: 'mubashar',
+      code: '112233',
       avatarId: 'cyan',
     },
   });
@@ -120,12 +120,13 @@ try {
   // Refresh after cold start must stay logged in AND preserve coins/highScore/equipment!
   const meAfterColdStart = await browser('/api/auth/me');
   assert.equal(meAfterColdStart.status, 200);
-  assert.equal(meAfterColdStart.data.user.email, 'alimubasharali931@gmail.com');
+  assert.equal(meAfterColdStart.data.user.username, 'mubashar');
+  assert.equal(meAfterColdStart.data.user.email, undefined);
   assert.equal(meAfterColdStart.data.playerData.highScore, 720);
   assert.equal(meAfterColdStart.data.playerData.coins, expectedCoinsAfterSync);
   assert.equal(meAfterColdStart.data.playerData.equippedNut, 'gold_hex');
 
-  // 6. Logout clears session cookie, then wrong password rejected, correct password logs back in EVEN after another cold start!
+  // 6. Logout clears session cookie, then wrong code rejected, correct code logs back in EVEN after another cold start!
   const logout = await browser('/api/auth/logout', { method: 'POST' });
   assert.equal(logout.status, 200);
 
@@ -137,13 +138,13 @@ try {
 
   const badLogin = await browser('/api/auth/login', {
     method: 'POST',
-    body: { email: 'alimubasharali931@gmail.com', password: 'wrongpass' },
+    body: { playerName: 'Mubashar', code: '999999' },
   });
   assert.equal(badLogin.status, 401);
 
   const goodLogin = await browser('/api/auth/login', {
     method: 'POST',
-    body: { email: 'alimubasharali931@gmail.com', password: '11223344' },
+    body: { playerName: 'Mubashar', code: '112233' },
   });
   assert.equal(goodLogin.status, 200);
   assert.equal(goodLogin.data.playerData.highScore, 720);

@@ -34,8 +34,17 @@ import {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DEFAULT_DB_PATH = path.resolve(__dirname, '../data/blockburst.db');
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+const USERNAME_RE = /^[a-z0-9_]{2,24}$/;
+const PIN_CODE_RE = /^\d{6}$/;
+
+function normalizeUsername(rawName) {
+  return String(rawName || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 24);
+}
 
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
@@ -79,25 +88,13 @@ async function readJsonBody(req) {
   });
 }
 
-function makeUniqueUsername(db, rawName) {
-  const base =
-    rawName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
-      .slice(0, 14) || 'player';
-
-  const normalizedBase = base.length >= 3 ? base : `${base}_p`;
-  const existing = db.prepare('SELECT id FROM users WHERE username = ?').get(normalizedBase);
-  if (!existing) return normalizedBase;
-
-  for (let i = 0; i < 20; i++) {
-    const candidate = `${normalizedBase.slice(0, 14)}_${Math.floor(100 + Math.random() * 900)}`;
-    if (!db.prepare('SELECT id FROM users WHERE username = ?').get(candidate)) {
-      return candidate;
-    }
-  }
-  return `${normalizedBase.slice(0, 10)}_${crypto.randomBytes(3).toString('hex')}`;
+function findUserByPlayerInput(db, rawPlayerName) {
+  const trimmed = String(rawPlayerName || '').trim();
+  const normalized = normalizeUsername(trimmed);
+  if (!trimmed || !normalized) return null;
+  return db
+    .prepare('SELECT * FROM users WHERE username = ? OR LOWER(name) = LOWER(?) LIMIT 1')
+    .get(normalized, trimmed);
 }
 
 function evaluateAchievements(playerData) {
@@ -175,44 +172,55 @@ export function createAppServer({ dbPath = DEFAULT_DB_PATH } = {}) {
       // ---------- AUTH: REGISTER ----------
       if (req.method === 'POST' && pathname === '/api/auth/register') {
         const body = await readJsonBody(req);
-        const name = typeof body.name === 'string' ? body.name.trim() : '';
-        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-        const password = typeof body.password === 'string' ? body.password : '';
+        const playerName =
+          typeof body.playerName === 'string'
+            ? body.playerName.trim()
+            : typeof body.username === 'string'
+              ? body.username.trim()
+              : typeof body.name === 'string'
+                ? body.name.trim()
+                : '';
+        const code =
+          typeof body.code === 'string'
+            ? body.code.trim()
+            : typeof body.password === 'string'
+              ? body.password.trim()
+              : '';
         const avatarId =
           typeof body.avatarId === 'string' && AVATAR_IDS.includes(body.avatarId)
             ? body.avatarId
             : 'cyan';
 
-        if (name.length < 2 || name.length > 40) {
-          sendJson(res, 400, { error: 'Name must be between 2 and 40 characters.' });
+        const username = normalizeUsername(playerName);
+        if (playerName.length < 2 || playerName.length > 30 || !USERNAME_RE.test(username)) {
+          sendJson(res, 400, {
+            error: 'Player Name must contain 2–30 letters or numbers.',
+          });
           return;
         }
-        if (!EMAIL_RE.test(email)) {
-          sendJson(res, 400, { error: 'Please enter a valid email address.' });
-          return;
-        }
-        if (password.length < 6 || password.length > 128) {
-          sendJson(res, 400, { error: 'Password must be at least 6 characters long.' });
+        if (!PIN_CODE_RE.test(code)) {
+          sendJson(res, 400, { error: 'Please enter a valid 6-digit numeric code.' });
           return;
         }
 
-        const existingEmail = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
-        if (existingEmail) {
-          sendJson(res, 409, { error: 'An account with this email already exists.' });
+        const existingPlayer = findUserByPlayerInput(db, playerName);
+        if (existingPlayer) {
+          sendJson(res, 409, {
+            error: 'That Player Name is already taken. Try logging in instead.',
+          });
           return;
         }
 
         const userId = crypto.randomUUID();
-        const username = makeUniqueUsername(db, name);
-        const passwordHash = hashPassword(password);
+        const passwordHash = hashPassword(code);
         const now = new Date().toISOString();
 
         db.exec('BEGIN IMMEDIATE;');
         try {
           db.prepare(
-            `INSERT INTO users (id, name, username, email, password_hash, avatar_id, created_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?)`,
-          ).run(userId, name, username, email, passwordHash, avatarId, now);
+            `INSERT INTO users (id, name, username, password_hash, avatar_id, created_at)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+          ).run(userId, playerName, username, passwordHash, avatarId, now);
 
           db.prepare(
             `INSERT INTO player_data (user_id, coins, updated_at)
@@ -248,17 +256,31 @@ export function createAppServer({ dbPath = DEFAULT_DB_PATH } = {}) {
       // ---------- AUTH: LOGIN ----------
       if (req.method === 'POST' && pathname === '/api/auth/login') {
         const body = await readJsonBody(req);
-        const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-        const password = typeof body.password === 'string' ? body.password : '';
+        const playerName =
+          typeof body.playerName === 'string'
+            ? body.playerName.trim()
+            : typeof body.username === 'string'
+              ? body.username.trim()
+              : typeof body.name === 'string'
+                ? body.name.trim()
+                : '';
+        const code =
+          typeof body.code === 'string'
+            ? body.code.trim()
+            : typeof body.password === 'string'
+              ? body.password.trim()
+              : '';
 
-        if (!EMAIL_RE.test(email) || !password) {
-          sendJson(res, 400, { error: 'Please provide both a valid email and password.' });
+        if (playerName.length < 2 || !PIN_CODE_RE.test(code)) {
+          sendJson(res, 400, {
+            error: 'Please enter your Player Name and 6-digit code.',
+          });
           return;
         }
 
-        const userRow = db.prepare('SELECT * FROM users WHERE email = ?').get(email);
-        if (!userRow || !verifyPassword(password, userRow.password_hash)) {
-          sendJson(res, 401, { error: 'Invalid email or password.' });
+        const userRow = findUserByPlayerInput(db, playerName);
+        if (!userRow || !verifyPassword(code, userRow.password_hash)) {
+          sendJson(res, 401, { error: 'Invalid Player Name or 6-digit code.' });
           return;
         }
 
@@ -327,7 +349,7 @@ export function createAppServer({ dbPath = DEFAULT_DB_PATH } = {}) {
         }
         if (!USERNAME_RE.test(nextUsername)) {
           sendJson(res, 400, {
-            error: 'Username must be 3–20 lowercase letters, numbers, or underscores.',
+            error: 'Username must be 2–24 lowercase letters, numbers, or underscores.',
           });
           return;
         }

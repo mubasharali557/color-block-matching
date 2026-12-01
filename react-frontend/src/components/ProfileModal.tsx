@@ -65,8 +65,8 @@ export function ProfileModal({
       setError('Display name must be at least 2 characters.');
       return;
     }
-    if (!/^[a-z0-9_]{3,20}$/.test(username.trim().toLowerCase())) {
-      setError('Username must be 3–20 lowercase letters, numbers, or underscores.');
+    if (!/^[a-z0-9_]{2,24}$/.test(username.trim().toLowerCase())) {
+      setError('Username must be 2–24 lowercase letters, numbers, or underscores.');
       return;
     }
 
@@ -138,9 +138,6 @@ export function ProfileModal({
                         </div>
                         <div className="text-xs font-extrabold text-[#80F2FC] truncate">
                           @{user.username} • LVL {progress.level}
-                        </div>
-                        <div className="text-[11px] text-[#9BB4E8] truncate mt-0.5">
-                          {user.email}
                         </div>
                       </div>
                     </div>

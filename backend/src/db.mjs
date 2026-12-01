@@ -18,7 +18,6 @@ export function createDatabase(dbFilePath) {
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
       username TEXT NOT NULL UNIQUE,
-      email TEXT NOT NULL UNIQUE,
       password_hash TEXT NOT NULL,
       avatar_id TEXT NOT NULL DEFAULT 'cyan',
       created_at TEXT NOT NULL
@@ -70,6 +69,29 @@ export function createDatabase(dbFilePath) {
     CREATE INDEX IF NOT EXISTS idx_wallet_user_time ON wallet_transactions(user_id, created_at DESC);
   `);
 
+  // Migrate existing local SQLite databases that still contain an email column
+  const userCols = db.prepare('PRAGMA table_info(users)').all();
+  if (userCols.some((col) => col.name === 'email')) {
+    db.exec(`
+      PRAGMA foreign_keys = OFF;
+      BEGIN IMMEDIATE;
+      CREATE TABLE users_migrated (
+        id TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        username TEXT NOT NULL UNIQUE,
+        password_hash TEXT NOT NULL,
+        avatar_id TEXT NOT NULL DEFAULT 'cyan',
+        created_at TEXT NOT NULL
+      );
+      INSERT INTO users_migrated (id, name, username, password_hash, avatar_id, created_at)
+      SELECT id, name, username, password_hash, avatar_id, created_at FROM users;
+      DROP TABLE users;
+      ALTER TABLE users_migrated RENAME TO users;
+      COMMIT;
+      PRAGMA foreign_keys = ON;
+    `);
+  }
+
   return db;
 }
 
@@ -79,7 +101,6 @@ export function formatUserRow(row) {
     id: row.id,
     name: row.name,
     username: row.username,
-    email: row.email,
     avatarId: row.avatar_id,
     createdAt: row.created_at,
   };

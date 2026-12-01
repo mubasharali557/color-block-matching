@@ -71,8 +71,17 @@ const SESSION_COOKIE_NAME = 'bb_session';
 const VAULT_COOKIE_NAME = 'bb_vault';
 const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000;
 const VAULT_TTL_SEC = 30 * 24 * 60 * 60;
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-const USERNAME_RE = /^[a-z0-9_]{3,20}$/;
+const USERNAME_RE = /^[a-z0-9_]{2,24}$/;
+const PIN_CODE_RE = /^\d{6}$/;
+
+function normalizeUsername(rawName) {
+  return String(rawName || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 24);
+}
 
 function getSigningSecret() {
   return (
@@ -202,7 +211,9 @@ function readVaultFromRequest(req) {
 function upsertVaultCookieValue(existingVault, record) {
   const list = [
     record,
-    ...existingVault.filter((a) => a.user.id !== record.user.id && a.user.email !== record.user.email),
+    ...existingVault.filter(
+      (a) => a.user.id !== record.user.id && a.user.username !== record.user.username,
+    ),
   ];
 
   // Compact entries to stay safely below the 4096-byte browser per-cookie limit
@@ -236,11 +247,11 @@ const TMP_STORE_PATH = path.join(os.tmpdir(), 'blockburst-vercel-store.json');
 
 function getMemoryStore() {
   if (!globalThis.__blockBurstVercelStore) {
-    let loaded = { byId: {}, emailToId: {}, usernameToId: {} };
+    let loaded = { byId: {}, usernameToId: {} };
     try {
       if (fs.existsSync(TMP_STORE_PATH)) {
         const raw = JSON.parse(fs.readFileSync(TMP_STORE_PATH, 'utf8'));
-        if (raw && raw.byId && raw.emailToId && raw.usernameToId) {
+        if (raw && raw.byId && raw.usernameToId) {
           loaded = raw;
         }
       }
@@ -306,7 +317,6 @@ async function kvGetJson(key) {
 function cacheRecordLocally(record) {
   const store = getMemoryStore();
   store.byId[record.user.id] = record;
-  store.emailToId[record.user.email] = record.user.id;
   store.usernameToId[record.user.username] = record.user.id;
   flushMemoryStore(store);
 }
@@ -331,10 +341,14 @@ async function getRecordById(userId, vaultAccounts = []) {
   return null;
 }
 
-async function getRecordByEmail(email, vaultAccounts = []) {
+async function getRecordByPlayerName(rawPlayerName, vaultAccounts = []) {
+  const trimmed = String(rawPlayerName || '').trim();
+  const normalized = normalizeUsername(trimmed);
+  if (!trimmed || !normalized) return null;
+
   const kv = getKvConfig();
   if (kv) {
-    const uid = await kvCommand(['GET', `bb:email:${email}`]);
+    const uid = await kvCommand(['GET', `bb:username:${normalized}`]);
     if (uid) {
       const remote = await kvGetJson(`bb:user:${uid}`);
       if (remote) {
@@ -344,10 +358,19 @@ async function getRecordByEmail(email, vaultAccounts = []) {
     }
   }
   const store = getMemoryStore();
-  const uid = store.emailToId[email];
+  const uid = store.usernameToId[normalized];
   if (uid && store.byId[uid]) return store.byId[uid];
 
-  const fromVault = vaultAccounts.find((a) => a.user.email === email);
+  const byDisplayName = Object.values(store.byId).find(
+    (rec) => rec?.user?.name?.toLowerCase() === trimmed.toLowerCase(),
+  );
+  if (byDisplayName) return byDisplayName;
+
+  const fromVault = vaultAccounts.find(
+    (a) =>
+      a.user.username === normalized ||
+      (typeof a.user.name === 'string' && a.user.name.toLowerCase() === trimmed.toLowerCase()),
+  );
   if (fromVault) {
     cacheRecordLocally(fromVault);
     return fromVault;
@@ -379,7 +402,6 @@ async function saveRecord(record, previousUsername = null) {
   if (kv) {
     await Promise.all([
       kvSetJson(`bb:user:${record.user.id}`, record),
-      kvCommand(['SET', `bb:email:${record.user.email}`, record.user.id]),
       kvCommand(['SET', `bb:username:${record.user.username}`, record.user.id]),
       ...(previousUsername && previousUsername !== record.user.username
         ? [kvCommand(['DEL', `bb:username:${previousUsername}`])]
@@ -393,24 +415,6 @@ async function saveRecord(record, previousUsername = null) {
 // ============================================================================
 function todayIso() {
   return new Date().toISOString().slice(0, 10);
-}
-
-async function makeUniqueUsername(rawName, vaultAccounts) {
-  const base =
-    rawName
-      .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '_')
-      .replace(/^_+|_+$/g, '')
-      .slice(0, 14) || 'player';
-
-  const normalized = base.length >= 3 ? base : `${base}_p`;
-  if (!(await isUsernameTaken(normalized, null, vaultAccounts))) return normalized;
-
-  for (let i = 0; i < 20; i++) {
-    const candidate = `${normalized.slice(0, 14)}_${Math.floor(100 + Math.random() * 900)}`;
-    if (!(await isUsernameTaken(candidate, null, vaultAccounts))) return candidate;
-  }
-  return `${normalized.slice(0, 10)}_${crypto.randomBytes(3).toString('hex')}`;
 }
 
 function evaluateAchievements(playerData) {
@@ -581,46 +585,56 @@ export async function handleApiRequest(req, res) {
     // ---------- AUTH: REGISTER ----------
     if (req.method === 'POST' && pathname === '/api/auth/register') {
       const body = await readJsonBody(req);
-      const name = typeof body.name === 'string' ? body.name.trim() : '';
-      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-      const password = typeof body.password === 'string' ? body.password : '';
+      const playerName =
+        typeof body.playerName === 'string'
+          ? body.playerName.trim()
+          : typeof body.username === 'string'
+            ? body.username.trim()
+            : typeof body.name === 'string'
+              ? body.name.trim()
+              : '';
+      const code =
+        typeof body.code === 'string'
+          ? body.code.trim()
+          : typeof body.password === 'string'
+            ? body.password.trim()
+            : '';
       const avatarId =
         typeof body.avatarId === 'string' && AVATAR_IDS.includes(body.avatarId)
           ? body.avatarId
           : 'cyan';
 
-      if (name.length < 2 || name.length > 40) {
-        sendJson(res, 400, { error: 'Name must be between 2 and 40 characters.' });
+      const username = normalizeUsername(playerName);
+      if (playerName.length < 2 || playerName.length > 30 || !USERNAME_RE.test(username)) {
+        sendJson(res, 400, {
+          error: 'Player Name must contain 2–30 letters or numbers.',
+        });
         return;
       }
-      if (!EMAIL_RE.test(email)) {
-        sendJson(res, 400, { error: 'Please enter a valid email address.' });
-        return;
-      }
-      if (password.length < 6 || password.length > 128) {
-        sendJson(res, 400, { error: 'Password must be at least 6 characters long.' });
+      if (!PIN_CODE_RE.test(code)) {
+        sendJson(res, 400, { error: 'Please enter a valid 6-digit numeric code.' });
         return;
       }
 
-      const existing = await getRecordByEmail(email, vaultAccounts);
+      const existing = await getRecordByPlayerName(playerName, vaultAccounts);
       if (existing) {
-        sendJson(res, 409, { error: 'An account with this email already exists.' });
+        sendJson(res, 409, {
+          error: 'That Player Name is already taken. Try logging in instead.',
+        });
         return;
       }
 
       const now = new Date().toISOString();
       const userId = crypto.randomUUID();
-      const username = await makeUniqueUsername(name, vaultAccounts);
       const record = {
         user: {
           id: userId,
-          name,
+          name: playerName,
           username,
-          email,
           avatarId,
           createdAt: now,
         },
-        passwordHash: hashPassword(password),
+        passwordHash: hashPassword(code),
         playerData: {
           coins: 250,
           highScore: 0,
@@ -670,17 +684,31 @@ export async function handleApiRequest(req, res) {
     // ---------- AUTH: LOGIN ----------
     if (req.method === 'POST' && pathname === '/api/auth/login') {
       const body = await readJsonBody(req);
-      const email = typeof body.email === 'string' ? body.email.trim().toLowerCase() : '';
-      const password = typeof body.password === 'string' ? body.password : '';
+      const playerName =
+        typeof body.playerName === 'string'
+          ? body.playerName.trim()
+          : typeof body.username === 'string'
+            ? body.username.trim()
+            : typeof body.name === 'string'
+              ? body.name.trim()
+              : '';
+      const code =
+        typeof body.code === 'string'
+          ? body.code.trim()
+          : typeof body.password === 'string'
+            ? body.password.trim()
+            : '';
 
-      if (!EMAIL_RE.test(email) || !password) {
-        sendJson(res, 400, { error: 'Please provide both a valid email and password.' });
+      if (playerName.length < 2 || !PIN_CODE_RE.test(code)) {
+        sendJson(res, 400, {
+          error: 'Please enter your Player Name and 6-digit code.',
+        });
         return;
       }
 
-      const record = await getRecordByEmail(email, vaultAccounts);
-      if (!record || !verifyPassword(password, record.passwordHash)) {
-        sendJson(res, 401, { error: 'Invalid email or password.' });
+      const record = await getRecordByPlayerName(playerName, vaultAccounts);
+      if (!record || !verifyPassword(code, record.passwordHash)) {
+        sendJson(res, 401, { error: 'Invalid Player Name or 6-digit code.' });
         return;
       }
 
@@ -750,7 +778,7 @@ export async function handleApiRequest(req, res) {
       }
       if (!USERNAME_RE.test(nextUsername)) {
         sendJson(res, 400, {
-          error: 'Username must be 3–20 lowercase letters, numbers, or underscores.',
+          error: 'Username must be 2–24 lowercase letters, numbers, or underscores.',
         });
         return;
       }
