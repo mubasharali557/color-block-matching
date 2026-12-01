@@ -120,12 +120,12 @@ const s1 = getStageConfig(1);
 const s2 = getStageConfig(2);
 const s3 = getStageConfig(3);
 assert.equal(s1.stage, 1);
-assert.equal(s1.targetScore, 500);
+assert.equal(s1.targetScore, 450);
 assert.ok(s2.targetScore > s1.targetScore);
 assert.ok(s3.targetScore > s2.targetScore);
 assert.equal(isStageCompleted(1, 150), false);
-assert.equal(isStageCompleted(1, 499), false);
-assert.equal(isStageCompleted(1, 500), true);
+assert.equal(isStageCompleted(1, 449), false);
+assert.equal(isStageCompleted(1, 450), true);
 assert.ok(getFallSpeedForLevel(1, 3) > getFallSpeedForLevel(1, 1));
 
 console.log('ALL_NEW_BEVEL_TETROMINO_ENGINE_TESTS_PASSED');

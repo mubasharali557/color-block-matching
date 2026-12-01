@@ -333,7 +333,7 @@ export function BevelArena({
   const [stageWin, setStageWin] = useState<StageWinSummary | null>(null);
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
-  const [freeSwapLeft, setFreeSwapLeft] = useState(1);
+  const [freeSwapLeft, setFreeSwapLeft] = useState(2);
   const [paused, setPaused] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [isNewHighScore, setIsNewHighScore] = useState(false);
@@ -665,7 +665,7 @@ export function BevelArena({
       }
 
       sim.active = { ...sim.active, col: nextCol };
-      if (sim.lockResets < 6) {
+      if (sim.lockResets < 10) {
         sim.lockElapsed = 0;
         sim.lockResets += 1;
       }
@@ -710,7 +710,7 @@ export function BevelArena({
         col: kick.col,
         subRow: nextSub,
       };
-      if (sim.lockResets < 6) {
+      if (sim.lockResets < 10) {
         sim.lockElapsed = 0;
         sim.lockResets += 1;
       }
@@ -816,7 +816,7 @@ export function BevelArena({
     setStage(nextStageNum);
     setStageScore(0);
     setStageWin(null);
-    setFreeSwapLeft(1);
+    setFreeSwapLeft(2);
     setPaused(false);
     setGameOver(false);
     setHammerMode(false);
@@ -859,7 +859,7 @@ export function BevelArena({
               cur.piece.rows,
             );
           }
-          if (sim.lockElapsed >= (sim.softDropping ? 0.08 : 0.28)) {
+          if (sim.lockElapsed >= (sim.softDropping ? 0.14 : 0.48)) {
             lockActivePieceAt(cur.piece, cur.row, cur.col);
           }
         } else {
@@ -1053,7 +1053,7 @@ export function BevelArena({
     setStageWin(null);
     setCombo(0);
     setMaxCombo(0);
-    setFreeSwapLeft(1);
+    setFreeSwapLeft(2);
     setPaused(false);
     setGameOver(false);
     setIsNewHighScore(false);

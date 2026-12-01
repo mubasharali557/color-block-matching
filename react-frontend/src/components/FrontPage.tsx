@@ -99,8 +99,8 @@ export function FrontPage({
       </div>
 
       {/* Main Centered Responsive Column */}
-      <div className="relative z-20 w-full max-w-[460px] flex-1 min-h-0 flex flex-col items-center justify-between pt-1 sm:pt-4 pb-0 px-3 sm:px-4">
-        <div className="w-full max-w-[240px] min-[390px]:max-w-[295px] sm:max-w-[385px] [@media(max-height:690px)]:max-w-[205px]">
+      <div className="relative z-20 w-full max-w-[460px] flex-1 min-h-0 flex flex-col items-center justify-between pt-1 sm:pt-3 pb-0 px-3 sm:px-4">
+        <div className="w-full max-w-[250px] min-[390px]:max-w-[295px] sm:max-w-[350px] [@media(max-height:690px)]:sm:max-w-[285px] [@media(max-height:640px)]:max-w-[215px]">
           <HeroLogo />
         </div>
 
@@ -109,7 +109,7 @@ export function FrontPage({
           <button
             type="button"
             onClick={onPlay}
-            className="relative group cursor-pointer focus:outline-none rounded-[28px] sm:rounded-[36px] play-cta-glow shine-sweep overflow-hidden w-[212px] h-[118px] min-[390px]:w-[246px] min-[390px]:h-[136px] sm:w-[288px] sm:h-[160px] [@media(max-height:650px)]:w-[190px] [@media(max-height:650px)]:h-[106px] flex flex-col items-center justify-center hover:scale-[1.04] hover:-translate-y-0.5 active:scale-95 active:translate-y-0.5"
+            className="relative group cursor-pointer focus:outline-none play-cta-glow w-[186px] min-[390px]:w-[208px] sm:w-[232px] [@media(max-height:650px)]:w-[172px] aspect-[440/248] flex flex-col items-center justify-center hover:scale-[1.04] hover:-translate-y-0.5 active:scale-95 active:translate-y-0.5"
             aria-label="Play Prism Drop"
           >
             <img
@@ -117,16 +117,20 @@ export function FrontPage({
               alt=""
               aria-hidden="true"
               decoding="async"
-              className="absolute inset-0 w-full h-full object-fill pointer-events-none"
+              className="absolute inset-0 w-full h-full object-contain pointer-events-none select-none"
+            />
+            <span
+              aria-hidden="true"
+              className="absolute inset-[4%] rounded-[20px] sm:rounded-[24px] overflow-hidden pointer-events-none shine-sweep"
             />
 
-            <span className="relative z-10 font-display font-bold text-[36px] min-[390px]:text-[42px] sm:text-[50px] leading-none tracking-wide text-white text-outline-green mt-1">
+            <span className="relative z-10 font-display font-bold text-[28px] min-[390px]:text-[32px] sm:text-[36px] leading-none tracking-wide text-white text-outline-green">
               PLAY
             </span>
 
             <svg
               viewBox="0 0 60 56"
-              className="relative z-10 w-9 h-9 min-[390px]:w-11 min-[390px]:h-11 sm:w-12 sm:h-12 mt-0.5 sm:mt-1 drop-shadow-[0_4px_6px_rgba(12,72,22,0.65)] transition-transform duration-200 group-hover:scale-110"
+              className="relative z-10 w-7 h-7 min-[390px]:w-8 min-[390px]:h-8 sm:w-9 sm:h-9 mt-0.5 sm:mt-1 drop-shadow-[0_4px_6px_rgba(12,72,22,0.65)] transition-transform duration-200 group-hover:scale-110"
             >
               <defs>
                 <linearGradient id="playTriGrad" x1="0" y1="0" x2="0" y2="1">
@@ -145,7 +149,7 @@ export function FrontPage({
             </svg>
           </button>
 
-          <div className="relative overflow-hidden mt-1.5 px-7 py-1.5 rounded-b-2xl rounded-t-md bg-[#121D44]/92 border border-[#6E8DE0]/45 shadow-[0_8px_20px_rgba(0,0,0,0.48)]">
+          <div className="relative overflow-hidden mt-2.5 px-7 py-1.5 rounded-2xl bg-[#121D44]/92 border border-[#6E8DE0]/45 shadow-[0_8px_20px_rgba(0,0,0,0.48)]">
             <span className="font-display font-bold text-[15px] sm:text-base tracking-wider text-white uppercase">
               LEVEL {progress.level}
             </span>

@@ -79,14 +79,14 @@ const STAGE_TITLES = [
   'Cosmic Grid',
 ];
 
-const STAGE_TARGET_SCORES = [500, 900, 1400, 2000, 2700, 3500, 4400];
+const STAGE_TARGET_SCORES = [450, 750, 1150, 1600, 2150, 2800, 3550];
 const STAGE_COIN_REWARDS = [35, 50, 70, 90, 115, 140, 170];
 
 export function getStageConfig(stage: number): StageConfig {
   const s = Math.max(1, Math.floor(stage));
   const title = STAGE_TITLES[s - 1] ?? `Prism Master ${s}`;
   const targetScore =
-    STAGE_TARGET_SCORES[s - 1] ?? 4400 + (s - STAGE_TARGET_SCORES.length) * 1000;
+    STAGE_TARGET_SCORES[s - 1] ?? 3550 + (s - STAGE_TARGET_SCORES.length) * 800;
   const winCoinsReward =
     STAGE_COIN_REWARDS[s - 1] ?? 170 + (s - STAGE_COIN_REWARDS.length) * 25;
   return {
@@ -102,10 +102,10 @@ export function isStageCompleted(stage: number, stageScore: number): boolean {
 }
 
 /**
- * Gravity drop speed in rows per second, scaling smoothly with player level and active stage.
+ * Gravity drop speed in rows per second, tuned for approachable pacing that scales gently.
  */
 export function getFallSpeedForLevel(level: number, stage = 1): number {
-  return Math.min(6.0, 1.45 + Math.max(0, level - 1) * 0.24 + Math.max(0, stage - 1) * 0.26);
+  return Math.min(3.8, 0.92 + Math.max(0, level - 1) * 0.12 + Math.max(0, stage - 1) * 0.16);
 }
 
 export function canPlacePiece(

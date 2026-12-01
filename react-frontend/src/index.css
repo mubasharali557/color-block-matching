@@ -102,16 +102,14 @@
 @keyframes playBreathGlow {
   0%,
   100% {
-    box-shadow:
-      0 12px 30px rgba(32, 191, 73, 0.42),
-      0 0 32px rgba(132, 240, 68, 0.24),
-      0 7px 0 #166824;
+    filter:
+      drop-shadow(0 10px 20px rgba(32, 191, 73, 0.42))
+      drop-shadow(0 0 22px rgba(132, 240, 68, 0.24));
   }
   50% {
-    box-shadow:
-      0 15px 38px rgba(32, 191, 73, 0.58),
-      0 0 46px rgba(132, 240, 68, 0.36),
-      0 7px 0 #166824;
+    filter:
+      drop-shadow(0 13px 26px rgba(32, 191, 73, 0.56))
+      drop-shadow(0 0 32px rgba(132, 240, 68, 0.36));
   }
 }
 
@@ -121,14 +119,14 @@
 }
 
 .play-cta-glow:hover {
-  filter: brightness(1.05);
+  filter:
+    brightness(1.06)
+    drop-shadow(0 14px 28px rgba(32, 191, 73, 0.56));
 }
 
 .play-cta-glow:active {
   animation: none;
-  box-shadow:
-    0 6px 18px rgba(32, 191, 73, 0.42),
-    0 2px 0 #166824;
+  filter: drop-shadow(0 5px 14px rgba(32, 191, 73, 0.42));
 }
 
 .dock-glass-surface {
