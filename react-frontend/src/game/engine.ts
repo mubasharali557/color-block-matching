@@ -197,14 +197,6 @@ export function findFullRows(board: BoardGrid): number[] {
   return fullRows;
 }
 
-export function getTopTrailColumns(piece: TetrominoPiece): number[] {
-  const cols = new Set<number>();
-  for (const [, dc] of piece.cells) {
-    cols.add(dc);
-  }
-  return Array.from(cols).sort((a, b) => a - b);
-}
-
 export function previewGhostAndClear(
   board: BoardGrid,
   piece: TetrominoPiece,

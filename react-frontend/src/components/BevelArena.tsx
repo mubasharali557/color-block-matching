@@ -29,7 +29,6 @@ import {
   drawNextFromBag,
   findSpawnCol,
   getFallSpeedForLevel,
-  getTopTrailColumns,
   hasStackReachedTop,
   lockPieceOntoBoard,
   previewGhostAndClear,
@@ -866,21 +865,6 @@ export function BevelArena({
     return set;
   }, [landingPreview, settings.ghostPreview]);
 
-  const topTrailCols = useMemo(() => {
-    if (!activePiece) return [];
-    const perColMinRow = new Map<number, number>();
-    for (const [dr, dc] of activePiece.piece.cells) {
-      const existing = perColMinRow.get(dc);
-      if (existing === undefined || dr < existing) {
-        perColMinRow.set(dc, dr);
-      }
-    }
-    return getTopTrailColumns(activePiece.piece).map((dc) => ({
-      dc,
-      minDr: perColMinRow.get(dc) ?? 0,
-    }));
-  }, [activePiece]);
-
   const handleRestart = () => {
     clearAllTimers();
     soundEngine.playClick();
@@ -1293,7 +1277,7 @@ export function BevelArena({
                   onHammerCellClick={handleHammerCellClick}
                 />
 
-                {/* GPU-Composited Active Falling Tetromino + Signature Vertical Golden Stardust Beams */}
+                {/* GPU-Composited Active Falling Tetromino */}
                 {activePiece && !hammerMode && (
                   <div
                     ref={fallingNodeRef}
@@ -1312,35 +1296,6 @@ export function BevelArena({
                     }}
                     className="absolute z-25 pointer-events-none"
                   >
-                    {/* Vertical Luminous Falling Trail & Sparkles matching Reference Image */}
-                    {topTrailCols.map(({ dc, minDr }) => (
-                      <div
-                        key={`trail_${dc}`}
-                        style={{
-                          left: `${(dc / activePiece.piece.cols) * 100}%`,
-                          width: `${(1 / activePiece.piece.cols) * 100}%`,
-                          bottom: `${((activePiece.piece.rows - minDr) / activePiece.piece.rows) * 100}%`,
-                          height: `${(2.2 / activePiece.piece.rows) * 100}%`,
-                          background:
-                            'linear-gradient(to top, rgba(249,212,58,0.44) 0%, rgba(249,212,58,0.16) 55%, rgba(249,212,58,0) 100%)',
-                        }}
-                        className="absolute overflow-hidden pointer-events-none"
-                      >
-                        <span
-                          className="absolute w-1.5 h-1.5 rounded-full bg-[#FFF7A8] shadow-[0_0_6px_#F9D43A]"
-                          style={{ left: '22%', bottom: '28%' }}
-                        />
-                        <span
-                          className="absolute w-1 h-1 rounded-full bg-[#FFFDF0]"
-                          style={{ left: '66%', bottom: '52%' }}
-                        />
-                        <span
-                          className="absolute w-1.5 h-1.5 rounded-full bg-[#F9D43A]"
-                          style={{ left: '46%', bottom: '76%' }}
-                        />
-                      </div>
-                    ))}
-
                     {/* Chiseled Square Tiles of the Falling Tetromino */}
                     <div
                       style={{
