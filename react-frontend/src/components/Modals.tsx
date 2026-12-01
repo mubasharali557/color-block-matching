@@ -1,12 +1,13 @@
-import { Check, Coins, LogOut, RefreshCw, Sparkles, Volume2, VolumeX, Wrench, X, Zap } from 'lucide-react';
+import { Check, Coins, Gauge, LogOut, RefreshCw, Sparkles, Volume2, VolumeX, Wrench, X, Zap } from 'lucide-react';
 import { useState } from 'react';
-import type {
-  BoardThemeId,
-  BoltId,
-  GameSettings,
-  NutId,
-  PlayerProgress,
-  WalletTransaction,
+import {
+  SPEED_OPTIONS,
+  type BoardThemeId,
+  type BoltId,
+  type GameSettings,
+  type NutId,
+  type PlayerProgress,
+  type WalletTransaction,
 } from '../game/types';
 import type { ActiveModal } from './FrontPage';
 import { HammerIcon } from './NavIcons';
@@ -208,6 +209,37 @@ export function GameModals({
                       {settings.ghostPreview ? 'ON' : 'OFF'}
                     </span>
                   </button>
+
+                  <div className="rounded-2xl bg-[#1B264B]/80 border border-white/10 px-4 py-3.5 space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <Gauge className="w-5 h-5 text-[#80F2FC]" />
+                        <span className="font-bold text-white">Game Speed</span>
+                      </div>
+                      <span className="text-xs font-black text-[#80F2FC]">
+                        {settings.speedMultiplier ?? 1}x
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-5 gap-1.5">
+                      {SPEED_OPTIONS.map((spd) => {
+                        const active = (settings.speedMultiplier ?? 1) === spd;
+                        return (
+                          <button
+                            key={spd}
+                            type="button"
+                            onClick={() => onUpdateSettings({ speedMultiplier: spd })}
+                            className={`py-1.5 rounded-xl font-display font-bold text-xs transition cursor-pointer ${
+                              active
+                                ? 'bg-gradient-to-b from-[#38BDF8] to-[#0284C7] text-white border border-[#9CEEFF] shadow-[0_0_12px_rgba(56,189,248,0.45)]'
+                                : 'bg-[#0F1634] text-[#9BB4E8] border border-white/10 hover:text-white hover:border-white/25'
+                            }`}
+                          >
+                            {spd}x
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
 
                   <div className="grid grid-cols-2 gap-2.5 pt-2">
                     <button

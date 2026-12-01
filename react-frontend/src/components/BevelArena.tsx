@@ -2,8 +2,11 @@ import {
   ArrowDown,
   ArrowLeft,
   ArrowRight,
+  Check,
   ChevronsDown,
+  ChevronDown,
   Coins,
+  Gauge,
   Home,
   Lock,
   Pause,
@@ -38,16 +41,18 @@ import {
   tryRotateWithKicks,
   xpRequiredForLevel,
 } from '../game/engine';
-import type {
-  BoardGrid,
-  BoltId,
-  FloatingCallout,
-  GameSettings,
-  NutId,
-  ParticleBurstRequest,
-  PlayerProgress,
-  TetrominoPiece,
-  UserAccount,
+import {
+  SPEED_OPTIONS,
+  type BoardGrid,
+  type BoltId,
+  type FloatingCallout,
+  type GameSettings,
+  type NutId,
+  type ParticleBurstRequest,
+  type PlayerProgress,
+  type SpeedMultiplier,
+  type TetrominoPiece,
+  type UserAccount,
 } from '../game/types';
 import { ASSETS, BLOCK_META, type BlockColor } from '../theme/palette';
 import { AvatarBadge } from './AvatarBadge';
@@ -67,6 +72,91 @@ const BOLT_COLORS: Record<BoltId, string> = {
   cyber_bolt: '#26C6FF',
   ruby_bolt: '#E61C4E',
 };
+
+const SPEED_DESCRIPTIONS: Record<SpeedMultiplier, string> = {
+  1: 'Relaxed',
+  1.5: 'Smooth+',
+  2: 'Fast',
+  2.5: 'Turbo',
+  3: 'Hyper',
+};
+
+function CornerBracket({
+  positionClass,
+  nutColor,
+  boltColor,
+}: {
+  positionClass: string;
+  nutColor: string;
+  boltColor: string;
+}) {
+  return (
+    <svg
+      viewBox="0 0 28 28"
+      aria-hidden="true"
+      className={`absolute ${positionClass} z-30 w-5 h-5 sm:w-6 sm:h-6 pointer-events-none drop-shadow-[0_2px_4px_rgba(0,0,0,0.75)]`}
+    >
+      <circle cx="14" cy="14" r="12" fill="#0B122E" stroke="#7DA8F8" strokeOpacity="0.55" strokeWidth="1.5" />
+      <polygon
+        points="14,3.5 23,8.7 23,19.3 14,24.5 5,19.3 5,8.7"
+        fill={nutColor}
+        stroke="#0A1026"
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <circle cx="14" cy="14" r="5" fill={boltColor} stroke="#0A1026" strokeWidth="1.4" />
+      <path d="M11.6 14h4.8M14 11.6v4.8" stroke="#0B112B" strokeOpacity="0.7" strokeWidth="1.3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function SpeedMenuPopover({
+  selectedSpeed,
+  onSelect,
+  className = '',
+}: {
+  selectedSpeed: SpeedMultiplier;
+  onSelect: (speed: SpeedMultiplier) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      role="menu"
+      aria-label="Game Speed Selection"
+      onClick={(e) => e.stopPropagation()}
+      className={`z-50 rounded-2xl border-2 border-[#38BDF8]/60 bg-[#091233]/96 backdrop-blur-xl p-2 shadow-[0_20px_50px_rgba(0,0,0,0.85)] space-y-1 animate-modal-pop ${className}`}
+    >
+      <div className="px-2 py-1 flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-[#80F2FC] border-b border-white/10">
+        <Gauge className="w-3.5 h-3.5" /> Select Game Speed
+      </div>
+      {SPEED_OPTIONS.map((spd) => {
+        const active = spd === selectedSpeed;
+        return (
+          <button
+            key={spd}
+            type="button"
+            role="menuitemradio"
+            aria-checked={active}
+            onClick={() => onSelect(spd)}
+            className={`w-full px-2.5 py-1.5 rounded-xl flex items-center justify-between gap-2 text-xs font-extrabold transition cursor-pointer ${
+              active
+                ? 'bg-gradient-to-r from-[#22D3EE] to-[#0284C7] text-white border border-[#9CEEFF] shadow-[0_0_14px_rgba(34,211,238,0.45)]'
+                : 'text-[#C4D6FA] hover:bg-white/10 hover:text-white border border-transparent'
+            }`}
+          >
+            <span className="flex items-center gap-2">
+              <span className="font-display font-bold text-sm tabular-nums">{spd}x</span>
+              <span className={`text-[10px] font-bold ${active ? 'text-white/95' : 'text-[#89A5DF]'}`}>
+                {SPEED_DESCRIPTIONS[spd]}
+              </span>
+            </span>
+            {active && <Check className="w-3.5 h-3.5 shrink-0 stroke-[3]" />}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function getPieceTransform(col: number, cols: number, rowPos: number, rows: number): string {
   return `translate3d(${(col / cols) * 100}%, ${(rowPos / rows) * 100}%, 0)`;
@@ -180,8 +270,8 @@ const BevelBoardGrid = memo(function BevelBoardGrid({
                     : isWillClearRow
                       ? 'bg-[#F9D43A]/22 ring-1 ring-[#F9D43A]/70'
                       : isTopRow && isTopDanger
-                        ? 'bg-[#2C123B] animate-pulse'
-                        : 'bg-[#0F1051]'
+                        ? 'bg-[#331345] animate-pulse'
+                        : 'bg-[#09103F] shadow-[inset_0_1px_0_rgba(140,180,255,0.08)]'
               }`}
             >
               {cellColor && (
@@ -348,15 +438,22 @@ export function BevelArena({
   const [collapseGen, setCollapseGen] = useState(0);
   const [landedPulseKeys, setLandedPulseKeys] = useState<Set<string>>(() => new Set());
   const [softDropActive, setSoftDropActive] = useState(false);
+  const [speedMenuOpen, setSpeedMenuOpen] = useState(false);
+
+  const selectedSpeed: SpeedMultiplier = SPEED_OPTIONS.includes(settings.speedMultiplier)
+    ? settings.speedMultiplier
+    : 1;
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const fallingNodeRef = useRef<HTMLDivElement | null>(null);
   const unlockedStageRef = useRef(unlockedStage);
   const onStageUnlockedRef = useRef(onStageUnlocked);
+  const speedMultiplierRef = useRef<SpeedMultiplier>(selectedSpeed);
   useEffect(() => {
     unlockedStageRef.current = unlockedStage;
     onStageUnlockedRef.current = onStageUnlocked;
-  }, [unlockedStage, onStageUnlocked]);
+    speedMultiplierRef.current = selectedSpeed;
+  }, [unlockedStage, onStageUnlocked, selectedSpeed]);
   const timersRef = useRef<number[]>([]);
   const repeatTimerRef = useRef<number | null>(null);
   const swipeStateRef = useRef<{
@@ -864,7 +961,8 @@ export function BevelArena({
           }
         } else {
           sim.lockElapsed = 0;
-          const baseSpeed = getFallSpeedForLevel(sim.level, sim.stage);
+          const baseSpeed =
+            getFallSpeedForLevel(sim.level, sim.stage) * speedMultiplierRef.current;
           const speed = sim.softDropping ? Math.max(9.5, baseSpeed * 3.8) : baseSpeed;
           cur.subRow += dt * speed;
 
@@ -915,6 +1013,10 @@ export function BevelArena({
         }
         return;
       }
+      if (e.key === 'Escape' && speedMenuOpen) {
+        setSpeedMenuOpen(false);
+        return;
+      }
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
         if (!gameOver) setPaused((v) => !v);
         return;
@@ -962,6 +1064,7 @@ export function BevelArena({
     gameOver,
     hammerMode,
     stageWin,
+    speedMenuOpen,
     handleNextStage,
     moveHorizontal,
     rotateActive,
@@ -969,6 +1072,17 @@ export function BevelArena({
     handleHoldPiece,
     setSoftDrop,
   ]);
+
+  useEffect(() => {
+    if (!speedMenuOpen) return;
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('[data-speed-menu="true"]')) return;
+      setSpeedMenuOpen(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    return () => window.removeEventListener('pointerdown', onPointerDown);
+  }, [speedMenuOpen]);
 
   const stopRepeatControl = useCallback(() => {
     if (repeatTimerRef.current !== null) {
@@ -1125,6 +1239,13 @@ export function BevelArena({
     pushCallout('NEXT SWAPPED!', '#80F2FC');
   };
 
+  const handleSelectSpeed = (spd: SpeedMultiplier) => {
+    onUpdateSettings({ speedMultiplier: spd });
+    speedMultiplierRef.current = spd;
+    setSpeedMenuOpen(false);
+    pushCallout(`${spd}x SPEED`, '#80F2FC');
+  };
+
   const frameClass = `board-frame-${progress.boardTheme}`;
   const xpTarget = xpRequiredForLevel(progress.level);
   const xpPercent = Math.min(100, Math.round((progress.xp / xpTarget) * 100));
@@ -1135,9 +1256,6 @@ export function BevelArena({
     100,
     Math.round((stageScore / stageCfg.targetScore) * 100),
   );
-  const speedMultiplier = (
-    getFallSpeedForLevel(progress.level, stage) / getFallSpeedForLevel(1, 1)
-  ).toFixed(1);
   const isTopDanger = board[1].some((cell) => cell !== null);
 
   return (
@@ -1250,10 +1368,40 @@ export function BevelArena({
           </div>
 
           {/* Level & Speed Telemetry + Shortcuts */}
-          <div className="rounded-2xl bg-[#091233]/88 backdrop-blur-md border border-white/15 p-3 shadow-lg space-y-2.5">
-            <div className="flex items-center justify-between text-[10px] font-black">
+          <div className="relative z-40 rounded-2xl bg-[#091233]/92 backdrop-blur-md border border-[#38BDF8]/30 p-3 shadow-lg space-y-2.5">
+            <div className="flex items-center justify-between gap-2 text-[10px] font-black">
               <span className="text-[#80F2FC]">LEVEL {progress.level}</span>
-              <span className="text-[#B7CCFA]">{speedMultiplier}× SPEED</span>
+
+              <div className="relative" data-speed-menu="true">
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundEngine.playClick();
+                    setSpeedMenuOpen((v) => !v);
+                  }}
+                  aria-expanded={speedMenuOpen}
+                  aria-label={`Game speed ${selectedSpeed}x, click to change`}
+                  className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-black transition cursor-pointer ${
+                    speedMenuOpen
+                      ? 'bg-[#17367A] border-[#80F2FC] text-white shadow-[0_0_12px_rgba(128,242,252,0.4)]'
+                      : 'bg-[#111E52] border-[#38BDF8]/45 text-[#80F2FC] hover:border-[#80F2FC] hover:text-white'
+                  }`}
+                >
+                  <Gauge className="w-3.5 h-3.5 shrink-0" />
+                  <span className="tabular-nums">{selectedSpeed}x SPEED</span>
+                  <ChevronDown
+                    className={`w-3 h-3 transition-transform ${speedMenuOpen ? 'rotate-180' : ''}`}
+                  />
+                </button>
+
+                {speedMenuOpen && (
+                  <SpeedMenuPopover
+                    selectedSpeed={selectedSpeed}
+                    onSelect={handleSelectSpeed}
+                    className="hidden md:block absolute bottom-full right-0 mb-2 w-52"
+                  />
+                )}
+              </div>
             </div>
             <div className="w-full h-2 rounded-full bg-[#050A21] border border-white/10 overflow-hidden">
               <div
@@ -1382,7 +1530,7 @@ export function BevelArena({
           </header>
 
           {/* Mobile-only Stage Target Progress & Level Strip */}
-          <div className="w-full flex md:hidden flex-col gap-1 px-0.5 shrink-0">
+          <div className="relative z-40 w-full flex md:hidden flex-col gap-1 px-0.5 shrink-0">
             <div className="w-full flex items-center justify-between gap-2">
               <div className="flex items-center gap-1.5 flex-1 min-w-0">
                 <span className="px-2 py-0.5 rounded-full bg-[#15246B]/95 border border-[#80F2FC]/55 text-[10px] font-extrabold text-[#80F2FC] shrink-0">
@@ -1419,9 +1567,36 @@ export function BevelArena({
               </div>
 
               <div className="flex items-center gap-1.5">
-                <span className="px-2 py-0.5 rounded-full bg-[#131C5E]/90 border border-white/15 text-[9.5px] font-extrabold text-[#B7CCFA]">
-                  {speedMultiplier}× SPD
-                </span>
+                <div className="relative" data-speed-menu="true">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundEngine.playClick();
+                      setSpeedMenuOpen((v) => !v);
+                    }}
+                    aria-expanded={speedMenuOpen}
+                    aria-label={`Game speed ${selectedSpeed}x, tap to change`}
+                    className={`px-2 py-0.5 rounded-full border text-[9.5px] font-black flex items-center gap-1 cursor-pointer transition ${
+                      speedMenuOpen
+                        ? 'bg-[#17367A] border-[#80F2FC] text-white'
+                        : 'bg-[#131C5E]/95 border-[#38BDF8]/45 text-[#80F2FC]'
+                    }`}
+                  >
+                    <Gauge className="w-3 h-3" />
+                    <span className="tabular-nums">{selectedSpeed}x</span>
+                    <ChevronDown
+                      className={`w-2.5 h-2.5 transition-transform ${speedMenuOpen ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  {speedMenuOpen && (
+                    <SpeedMenuPopover
+                      selectedSpeed={selectedSpeed}
+                      onSelect={handleSelectSpeed}
+                      className="md:hidden absolute top-full right-0 mt-1.5 w-48"
+                    />
+                  )}
+                </div>
                 {hammerMode ? (
                   <button
                     type="button"
@@ -1475,23 +1650,19 @@ export function BevelArena({
               boardShake ? 'animate-board-shake' : ''
             }`}
           >
-            {/* Corner Equipped Nut & Bolt Hardware Accents */}
+            {/* Corner Equipped Nut & Bolt Hardware Brackets */}
             {[
               'top-1 left-1',
               'top-1 right-1',
               'bottom-1 left-1',
               'bottom-1 right-1',
             ].map((pos, idx) => (
-              <div
+              <CornerBracket
                 key={idx}
-                className={`absolute ${pos} z-30 w-2.5 h-2.5 sm:w-3 sm:h-3 rounded-sm rotate-12 border border-[#0B1024] flex items-center justify-center pointer-events-none shadow`}
-                style={{ backgroundColor: NUT_COLORS[progress.equippedNut] }}
-              >
-                <span
-                  className="w-1 h-1 sm:w-1.5 sm:h-1.5 rounded-full border border-[#0B1024]/70"
-                  style={{ backgroundColor: BOLT_COLORS[progress.equippedBolt] }}
-                />
-              </div>
+                positionClass={pos}
+                nutColor={NUT_COLORS[progress.equippedNut]}
+                boltColor={BOLT_COLORS[progress.equippedBolt]}
+              />
             ))}
 
             <div

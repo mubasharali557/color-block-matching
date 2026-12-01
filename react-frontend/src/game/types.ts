@@ -44,10 +44,14 @@ export interface WalletTransaction {
   createdAt: string;
 }
 
+export const SPEED_OPTIONS = [1, 1.5, 2, 2.5, 3] as const;
+export type SpeedMultiplier = (typeof SPEED_OPTIONS)[number];
+
 export interface GameSettings {
   soundEnabled: boolean;
   hapticsEnabled: boolean;
   ghostPreview: boolean;
+  speedMultiplier: SpeedMultiplier;
 }
 
 export interface PlayerProgress {

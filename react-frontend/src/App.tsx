@@ -4,12 +4,14 @@ import { soundEngine } from './audio/soundEngine';
 import { AuthScreen } from './components/AuthScreen';
 import type { ActiveModal } from './components/FrontPage';
 import { xpRequiredForLevel } from './game/engine';
-import type {
-  AvatarId,
-  GameSettings,
-  PlayerProgress,
-  UserAccount,
-  WalletTransaction,
+import {
+  SPEED_OPTIONS,
+  type AvatarId,
+  type GameSettings,
+  type PlayerProgress,
+  type SpeedMultiplier,
+  type UserAccount,
+  type WalletTransaction,
 } from './game/types';
 import { ASSETS } from './theme/palette';
 
@@ -65,6 +67,7 @@ const DEFAULT_SETTINGS: GameSettings = {
   soundEnabled: true,
   hapticsEnabled: true,
   ghostPreview: true,
+  speedMultiplier: 1,
 };
 
 interface PendingSyncBatch {
@@ -85,7 +88,12 @@ function loadSettings(): GameSettings {
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (!raw) return DEFAULT_SETTINGS;
-    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<GameSettings>) };
+    const parsed = JSON.parse(raw) as Partial<GameSettings>;
+    const speedRaw = Number(parsed.speedMultiplier);
+    const speedMultiplier: SpeedMultiplier = SPEED_OPTIONS.includes(speedRaw as SpeedMultiplier)
+      ? (speedRaw as SpeedMultiplier)
+      : 1;
+    return { ...DEFAULT_SETTINGS, ...parsed, speedMultiplier };
   } catch {
     return DEFAULT_SETTINGS;
   }
