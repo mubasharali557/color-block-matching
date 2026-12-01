@@ -13,7 +13,9 @@ import {
   findFullRows,
   findSpawnCol,
   getFallSpeedForLevel,
+  getStageConfig,
   hasStackReachedTop,
+  isStageCompleted,
   lockPieceOntoBoard,
   previewGhostAndClear,
   rotatePieceMatrix,
@@ -97,5 +99,16 @@ blastBoard[11][4] = 'blue';
 const blast = applyBlastHammer(blastBoard, 11, 3);
 assert.equal(blast.smashedCells.length, 3);
 assert.equal(findFullRows(blast.nextBoard).length, 0);
+
+// 8. Stage progression, winning points rewards, and next-stage speed scaling
+const s1 = getStageConfig(1);
+const s2 = getStageConfig(2);
+assert.equal(s1.stage, 1);
+assert.equal(s1.targetLines, 5);
+assert.equal(s1.winPointsReward, 500);
+assert.ok(s2.winPointsReward > s1.winPointsReward);
+assert.equal(isStageCompleted(1, 4), false);
+assert.equal(isStageCompleted(1, 5), true);
+assert.ok(getFallSpeedForLevel(1, 3) > getFallSpeedForLevel(1, 1));
 
 console.log('ALL_NEW_BEVEL_TETROMINO_ENGINE_TESTS_PASSED');

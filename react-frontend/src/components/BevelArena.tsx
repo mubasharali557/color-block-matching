@@ -13,6 +13,7 @@ import {
   Repeat2,
   RotateCcw,
   RotateCw,
+  Trophy,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -29,7 +30,9 @@ import {
   drawNextFromBag,
   findSpawnCol,
   getFallSpeedForLevel,
+  getStageConfig,
   hasStackReachedTop,
+  isStageCompleted,
   lockPieceOntoBoard,
   previewGhostAndClear,
   tryRotateWithKicks,
@@ -234,6 +237,10 @@ interface SimState {
   active: ActiveFallingState | null;
   score: number;
   lines: number;
+  stage: number;
+  stageLines: number;
+  winningPoints: number;
+  isStageWon: boolean;
   combo: number;
   maxCombo: number;
   level: number;
@@ -243,10 +250,26 @@ interface SimState {
   lockResets: number;
 }
 
+interface StageWinSummary {
+  stage: number;
+  title: string;
+  pointsEarned: number;
+  coinsEarned: number;
+  totalScore: number;
+  totalWinningPoints: number;
+  nextStage: number;
+  nextTitle: string;
+  linesInStage: number;
+  isNewUnlock: boolean;
+}
+
 interface BevelArenaProps {
   user: UserAccount;
   settings: GameSettings;
   progress: PlayerProgress;
+  initialStage?: number;
+  unlockedStage?: number;
+  onStageUnlocked?: (nextUnlockedStage: number, stageWinPoints: number) => void;
   onUpdateSettings: (patch: Partial<GameSettings>) => void;
   onRecordProgress: (delta: {
     score: number;
@@ -268,6 +291,9 @@ export function BevelArena({
   user,
   settings,
   progress,
+  initialStage = 1,
+  unlockedStage = 1,
+  onStageUnlocked,
   onUpdateSettings,
   onRecordProgress,
   onPurchaseConsumable,
@@ -301,6 +327,10 @@ export function BevelArena({
 
   const [score, setScore] = useState(0);
   const [linesCount, setLinesCount] = useState(0);
+  const [stage, setStage] = useState(() => Math.max(1, initialStage));
+  const [stageLines, setStageLines] = useState(0);
+  const [winningPoints, setWinningPoints] = useState(0);
+  const [stageWin, setStageWin] = useState<StageWinSummary | null>(null);
   const [combo, setCombo] = useState(0);
   const [maxCombo, setMaxCombo] = useState(0);
   const [freeSwapLeft, setFreeSwapLeft] = useState(1);
@@ -321,6 +351,12 @@ export function BevelArena({
 
   const gridRef = useRef<HTMLDivElement | null>(null);
   const fallingNodeRef = useRef<HTMLDivElement | null>(null);
+  const unlockedStageRef = useRef(unlockedStage);
+  const onStageUnlockedRef = useRef(onStageUnlocked);
+  useEffect(() => {
+    unlockedStageRef.current = unlockedStage;
+    onStageUnlockedRef.current = onStageUnlocked;
+  }, [unlockedStage, onStageUnlocked]);
   const timersRef = useRef<number[]>([]);
   const repeatTimerRef = useRef<number | null>(null);
   const swipeStateRef = useRef<{
@@ -340,6 +376,10 @@ export function BevelArena({
     active: activePiece,
     score: 0,
     lines: 0,
+    stage: Math.max(1, initialStage),
+    stageLines: 0,
+    winningPoints: 0,
+    isStageWon: false,
     combo: 0,
     maxCombo: 0,
     level: progress.level,
@@ -518,17 +558,34 @@ export function BevelArena({
           soundEngine.playClear(cleared.nextCombo);
           triggerShake();
 
-          const totalScore = afterPlaceScore + cleared.pointsEarned;
+          const stageCfg = getStageConfig(sim.stage);
+          const nextStageLines = sim.stageLines + cleared.clearedRowCount;
+          const completedStageNow =
+            !sim.isStageWon && isStageCompleted(sim.stage, nextStageLines);
+          const winBonusPoints = completedStageNow ? stageCfg.winPointsReward : 0;
+          const winBonusCoins = completedStageNow ? stageCfg.winCoinsReward : 0;
+          const totalScore = afterPlaceScore + cleared.pointsEarned + winBonusPoints;
           const totalLines = sim.lines + cleared.clearedRowCount;
+          const nextWinningPoints = sim.winningPoints + winBonusPoints;
           const bestCombo = Math.max(sim.maxCombo, cleared.nextCombo);
+
           sim.score = totalScore;
           sim.lines = totalLines;
+          sim.stageLines = nextStageLines;
+          sim.winningPoints = nextWinningPoints;
           sim.combo = cleared.nextCombo;
           sim.maxCombo = bestCombo;
           sim.board = cleared.nextBoard;
+          if (completedStageNow) {
+            sim.isStageWon = true;
+            sim.active = null;
+            sim.softDropping = false;
+          }
 
           setScore(totalScore);
           setLinesCount(totalLines);
+          setStageLines(nextStageLines);
+          setWinningPoints(nextWinningPoints);
           setCombo(cleared.nextCombo);
           setMaxCombo(bestCombo);
           setRowDropOffsets(cleared.rowDropOffsets);
@@ -549,16 +606,43 @@ export function BevelArena({
 
           syncStats(
             totalScore,
-            locked.placePoints + cleared.pointsEarned,
-            cleared.coinsEarned,
+            locked.placePoints + cleared.pointsEarned + winBonusPoints,
+            cleared.coinsEarned + winBonusCoins,
             cleared.clearedRowCount,
           );
 
-          scheduleTimer(() => {
-            setRowDropOffsets({});
-            sim.isResolving = false;
-            spawnPieceFromNext(cleared.nextBoard);
-          }, 190);
+          if (completedStageNow) {
+            onStageUnlockedRef.current?.(sim.stage + 1, winBonusPoints);
+            pushCallout('YOU WIN!', '#FFD84D', `+${winBonusPoints} WIN PTS`);
+            const nextCfg = getStageConfig(sim.stage + 1);
+            const summary: StageWinSummary = {
+              stage: sim.stage,
+              title: stageCfg.title,
+              pointsEarned: stageCfg.winPointsReward,
+              coinsEarned: stageCfg.winCoinsReward,
+              totalScore,
+              totalWinningPoints: nextWinningPoints,
+              nextStage: nextCfg.stage,
+              nextTitle: nextCfg.title,
+              linesInStage: nextStageLines,
+              isNewUnlock: sim.stage + 1 > unlockedStageRef.current,
+            };
+            scheduleTimer(() => {
+              setRowDropOffsets({});
+              setLockedRowSet(new Set());
+              setSoftDropActive(false);
+              setActivePiece(null);
+              sim.isResolving = false;
+              soundEngine.playReward();
+              setStageWin(summary);
+            }, 320);
+          } else {
+            scheduleTimer(() => {
+              setRowDropOffsets({});
+              sim.isResolving = false;
+              spawnPieceFromNext(cleared.nextBoard);
+            }, 190);
+          }
         }, 170);
       } else {
         sim.combo = 0;
@@ -574,7 +658,7 @@ export function BevelArena({
     (deltaCol: number) => {
       if (paused || gameOver || hammerMode) return;
       const sim = simRef.current;
-      if (!sim.active || sim.isResolving) return;
+      if (!sim.active || sim.isResolving || sim.isStageWon) return;
 
       const nextCol = sim.active.col + deltaCol;
       if (!canPlacePiece(sim.board, sim.active.piece, sim.active.row, nextCol)) return;
@@ -609,7 +693,7 @@ export function BevelArena({
     (direction: 1 | -1 = 1) => {
       if (paused || gameOver || hammerMode) return;
       const sim = simRef.current;
-      if (!sim.active || sim.isResolving) return;
+      if (!sim.active || sim.isResolving || sim.isStageWon) return;
 
       const kick = tryRotateWithKicks(
         sim.board,
@@ -645,7 +729,7 @@ export function BevelArena({
   const hardDrop = useCallback(() => {
     if (paused || gameOver || hammerMode) return;
     const sim = simRef.current;
-    if (!sim.active || sim.isResolving) return;
+    if (!sim.active || sim.isResolving || sim.isStageWon) return;
 
     const preview = previewGhostAndClear(
       sim.board,
@@ -666,7 +750,7 @@ export function BevelArena({
   const handleHoldPiece = useCallback(() => {
     if (paused || gameOver || hammerMode) return;
     const sim = simRef.current;
-    if (!sim.active || sim.isResolving || sim.usedHoldThisTurn) return;
+    if (!sim.active || sim.isResolving || sim.isStageWon || sim.usedHoldThisTurn) return;
 
     const currentPiece = sim.active.piece;
     if (sim.heldPiece) {
@@ -702,9 +786,63 @@ export function BevelArena({
     setSoftDropActive(enabled);
   }, []);
 
+  const handleNextStage = useCallback(() => {
+    clearAllTimers();
+    soundEngine.playClick();
+    const nextStageNum = stageWin ? stageWin.nextStage : simRef.current.stage + 1;
+    const freshBoard = createEmptyBoard();
+    const first = drawNextFromBag(createShuffledBag());
+    const second = drawNextFromBag(first.nextBag);
+    const col = findSpawnCol(freshBoard, first.piece);
+    const spawned = col >= 0 ? { piece: first.piece, row: 0, col, subRow: 0 } : null;
+
+    const prevSim = simRef.current;
+    simRef.current = {
+      board: freshBoard,
+      bag: second.nextBag,
+      nextPiece: second.piece,
+      heldPiece: null,
+      usedHoldThisTurn: false,
+      active: spawned,
+      score: prevSim.score,
+      lines: prevSim.lines,
+      stage: nextStageNum,
+      stageLines: 0,
+      winningPoints: prevSim.winningPoints,
+      isStageWon: false,
+      combo: 0,
+      maxCombo: prevSim.maxCombo,
+      level: prevSim.level,
+      isResolving: false,
+      softDropping: false,
+      lockElapsed: 0,
+      lockResets: 0,
+    };
+
+    setBoard(freshBoard);
+    setNextPiece(second.piece);
+    setHeldPiece(null);
+    setActivePiece(spawned);
+    setCombo(0);
+    setStage(nextStageNum);
+    setStageLines(0);
+    setStageWin(null);
+    setFreeSwapLeft(1);
+    setPaused(false);
+    setGameOver(false);
+    setHammerMode(false);
+    setLockedRowSet(new Set());
+    setRowDropOffsets({});
+    setLandedPulseKeys(new Set());
+    setSoftDropActive(false);
+
+    const nextCfg = getStageConfig(nextStageNum);
+    pushCallout(`STAGE ${nextStageNum}`, '#80F2FC', `GOAL: ${nextCfg.targetLines} LINES`);
+  }, [clearAllTimers, pushCallout, stageWin]);
+
   // 60 FPS GPU-composited falling loop
   useEffect(() => {
-    if (paused || gameOver || hammerMode) return;
+    if (paused || gameOver || hammerMode || stageWin !== null) return;
     let rafId = 0;
     let lastTime = performance.now();
 
@@ -733,7 +871,7 @@ export function BevelArena({
           }
         } else {
           sim.lockElapsed = 0;
-          const baseSpeed = getFallSpeedForLevel(sim.level);
+          const baseSpeed = getFallSpeedForLevel(sim.level, sim.stage);
           const speed = sim.softDropping ? Math.max(9.5, baseSpeed * 3.8) : baseSpeed;
           cur.subRow += dt * speed;
 
@@ -776,11 +914,18 @@ export function BevelArena({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, [paused, gameOver, hammerMode, lockActivePieceAt]);
+  }, [paused, gameOver, hammerMode, stageWin, lockActivePieceAt]);
 
   // Desktop Keyboard Controls
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (stageWin) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          handleNextStage();
+        }
+        return;
+      }
       if (e.key === 'Escape' || e.key === 'p' || e.key === 'P') {
         if (!gameOver) setPaused((v) => !v);
         return;
@@ -823,7 +968,18 @@ export function BevelArena({
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
     };
-  }, [paused, gameOver, hammerMode, moveHorizontal, rotateActive, hardDrop, handleHoldPiece, setSoftDrop]);
+  }, [
+    paused,
+    gameOver,
+    hammerMode,
+    stageWin,
+    handleNextStage,
+    moveHorizontal,
+    rotateActive,
+    hardDrop,
+    handleHoldPiece,
+    setSoftDrop,
+  ]);
 
   const stopRepeatControl = useCallback(() => {
     if (repeatTimerRef.current !== null) {
@@ -868,6 +1024,7 @@ export function BevelArena({
   const handleRestart = () => {
     clearAllTimers();
     soundEngine.playClick();
+    const resetStage = Math.max(1, simRef.current.stage);
     const freshBoard = createEmptyBoard();
     const first = drawNextFromBag(createShuffledBag());
     const second = drawNextFromBag(first.nextBag);
@@ -883,6 +1040,10 @@ export function BevelArena({
       active: spawned,
       score: 0,
       lines: 0,
+      stage: resetStage,
+      stageLines: 0,
+      winningPoints: 0,
+      isStageWon: false,
       combo: 0,
       maxCombo: 0,
       level: progress.level,
@@ -898,6 +1059,10 @@ export function BevelArena({
     setActivePiece(spawned);
     setScore(0);
     setLinesCount(0);
+    setStage(resetStage);
+    setStageLines(0);
+    setWinningPoints(0);
+    setStageWin(null);
     setCombo(0);
     setMaxCombo(0);
     setFreeSwapLeft(1);
@@ -912,7 +1077,7 @@ export function BevelArena({
   };
 
   const handleHammerCellClick = (row: number, col: number) => {
-    if (!hammerMode || paused || gameOver) return;
+    if (!hammerMode || paused || gameOver || stageWin !== null) return;
     const smashed = applyBlastHammer(simRef.current.board, row, col);
     if (smashed.smashedCells.length === 0) return;
 
@@ -950,7 +1115,7 @@ export function BevelArena({
   };
 
   const handleSwapNextPiece = async () => {
-    if (paused || gameOver || simRef.current.isResolving) return;
+    if (paused || gameOver || stageWin !== null || simRef.current.isResolving) return;
     soundEngine.playClick();
 
     if (freeSwapLeft > 0) {
@@ -976,7 +1141,12 @@ export function BevelArena({
   const xpTarget = xpRequiredForLevel(progress.level);
   const xpPercent = Math.min(100, Math.round((progress.xp / xpTarget) * 100));
   const displayHighScore = Math.max(progress.highScore, score);
-  const speedMultiplier = (getFallSpeedForLevel(progress.level) / getFallSpeedForLevel(1)).toFixed(1);
+  const stageCfg = getStageConfig(stage);
+  const stageRemainingLines = Math.max(0, stageCfg.targetLines - stageLines);
+  const stageProgressPercent = Math.min(100, Math.round((stageLines / stageCfg.targetLines) * 100));
+  const speedMultiplier = (
+    getFallSpeedForLevel(progress.level, stage) / getFallSpeedForLevel(1, 1)
+  ).toFixed(1);
   const isTopDanger = board[1].some((cell) => cell !== null);
 
   return (
@@ -1139,37 +1309,71 @@ export function BevelArena({
           </div>
         </header>
 
-        {/* Level, Speed & Streak Row */}
-        <div className="w-full flex items-center justify-between gap-2 px-0.5 shrink-0">
-          <div className="flex items-center gap-2 flex-1">
-            <span className="px-2 py-0.5 rounded-full bg-[#131C5E]/95 border border-[#80F2FC]/45 text-[10px] font-extrabold text-[#80F2FC]">
-              LVL {progress.level}
-            </span>
-            <div className="flex-1 h-2 rounded-full bg-[#0A0F3B] border border-white/10 overflow-hidden">
-              <div
-                className="h-full rounded-full bg-gradient-to-r from-[#2E9BF5] via-[#22D3EE] to-[#F9D43A] transition-all duration-300"
-                style={{ width: `${xpPercent}%` }}
-              />
+        {/* Stage Goal, Winning Points & Level Strip */}
+        <div className="w-full flex flex-col gap-1 px-0.5 shrink-0">
+          <div className="w-full flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              <span className="px-2 py-0.5 rounded-full bg-[#15246B]/95 border border-[#80F2FC]/55 text-[10px] font-extrabold text-[#80F2FC] shrink-0">
+                STAGE {stage}
+              </span>
+              <span className="hidden sm:inline text-[10px] font-bold text-[#BFD2FF] truncate">
+                {stageCfg.title}
+              </span>
+              <div className="flex-1 min-w-[56px] h-2 rounded-full bg-[#0A0F3B] border border-white/15 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#34D399] via-[#80F2FC] to-[#FFD84D] transition-all duration-300"
+                  style={{ width: `${stageProgressPercent}%` }}
+                />
+              </div>
+              <span className="text-[10px] font-extrabold text-white tabular-nums shrink-0">
+                {stageLines}/{stageCfg.targetLines}
+              </span>
             </div>
+
+            <span
+              title={`Earn +${stageCfg.winPointsReward} Winning Points (${stageRemainingLines} lines left)`}
+              className="px-2 py-0.5 rounded-full bg-[#F9D43A]/15 border border-[#F9D43A]/55 text-[10px] font-black text-[#FFD84D] flex items-center gap-1 shrink-0"
+            >
+              <Trophy className="w-2.5 h-2.5" /> +{stageCfg.winPointsReward}
+            </span>
           </div>
 
-          <div className="flex items-center gap-1.5">
-            <span className="px-2 py-0.5 rounded-full bg-[#131C5E]/90 border border-white/15 text-[10px] font-extrabold text-[#B7CCFA]">
-              {speedMultiplier}× SPD
-            </span>
-            {hammerMode ? (
-              <button
-                type="button"
-                onClick={() => setHammerMode(false)}
-                className="px-2 py-0.5 rounded-full bg-amber-400 text-[#1B1200] text-[10px] font-black animate-pulse cursor-pointer"
-              >
-                TAP BLOCK (CANCEL)
-              </button>
-            ) : combo > 1 ? (
-              <span className="px-2 py-0.5 rounded-full bg-[#F9D43A]/20 border border-[#F9D43A]/60 text-[10px] font-black text-[#F9D43A]">
-                STREAK ×{combo}
+          <div className="w-full flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 flex-1">
+              <span className="px-2 py-0.5 rounded-full bg-[#131C5E]/95 border border-[#80F2FC]/35 text-[9.5px] font-extrabold text-[#80F2FC]">
+                LVL {progress.level}
               </span>
-            ) : null}
+              <div className="flex-1 h-1.5 rounded-full bg-[#0A0F3B] border border-white/10 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-gradient-to-r from-[#2E9BF5] via-[#22D3EE] to-[#F9D43A] transition-all duration-300"
+                  style={{ width: `${xpPercent}%` }}
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {winningPoints > 0 && (
+                <span className="px-2 py-0.5 rounded-full bg-[#20BF49]/18 border border-[#5DF07E]/45 text-[9.5px] font-black text-[#8CF7A6]">
+                  WIN {winningPoints.toLocaleString()}
+                </span>
+              )}
+              <span className="px-2 py-0.5 rounded-full bg-[#131C5E]/90 border border-white/15 text-[9.5px] font-extrabold text-[#B7CCFA]">
+                {speedMultiplier}× SPD
+              </span>
+              {hammerMode ? (
+                <button
+                  type="button"
+                  onClick={() => setHammerMode(false)}
+                  className="px-2 py-0.5 rounded-full bg-amber-400 text-[#1B1200] text-[9.5px] font-black animate-pulse cursor-pointer"
+                >
+                  TAP BLOCK (CANCEL)
+                </button>
+              ) : combo > 1 ? (
+                <span className="px-2 py-0.5 rounded-full bg-[#F9D43A]/20 border border-[#F9D43A]/60 text-[9.5px] font-black text-[#F9D43A]">
+                  STREAK ×{combo}
+                </span>
+              ) : null}
+            </div>
           </div>
         </div>
 
@@ -1529,6 +1733,88 @@ export function BevelArena({
         </div>
       )}
 
+      {/* Stage Win Celebration Modal */}
+      {stageWin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040714]/86 sm:backdrop-blur-sm animate-modal-fade">
+          <div className="w-full max-w-[376px] max-h-[90dvh] overflow-y-auto custom-scroll rounded-[24px] sm:rounded-[28px] border-2 border-[#78EB48]/80 ring-1 ring-inset ring-white/20 bg-gradient-to-b from-[#1E346E] to-[#0C1338] p-5 sm:p-6 text-center space-y-3.5 sm:space-y-4 shadow-[0_24px_60px_rgba(0,0,0,0.65)] animate-modal-pop">
+            <div className="flex flex-col items-center">
+              <div className="w-14 h-14 rounded-2xl bg-gradient-to-b from-[#FFE668] to-[#F59E0B] border-2 border-[#FFF4B8] shadow-[0_8px_24px_rgba(249,212,58,0.45)] flex items-center justify-center mb-2.5">
+                <Trophy className="w-8 h-8 text-[#1E1400]" />
+              </div>
+
+              <div className="inline-block px-3 py-1 rounded-full bg-[#78EB48] text-[#092205] text-[11px] font-black uppercase tracking-wider mb-1.5">
+                {stageWin.isNewUnlock
+                  ? `Stage ${stageWin.nextStage} Unlocked!`
+                  : `Stage ${stageWin.stage} Cleared!`}
+              </div>
+
+              <h2 className="font-display font-bold text-2xl sm:text-[26px] leading-tight text-white text-outline-dark">
+                You Win! Stage Completed!
+              </h2>
+              <p className="text-xs font-semibold text-[#C4D7FF] mt-1">
+                Stage {stageWin.stage}: {stageWin.title} &bull; {stageWin.linesInStage} Lines Cleared
+              </p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 rounded-2xl bg-[#090F33]/90 border border-white/15 p-3.5">
+              <div className="rounded-xl bg-white/5 px-2.5 py-2">
+                <div className="text-[10px] font-extrabold uppercase text-[#98B4EE]">
+                  Winning Points
+                </div>
+                <div className="font-display font-bold text-xl text-[#84F044]">
+                  +{stageWin.pointsEarned.toLocaleString()}
+                </div>
+              </div>
+              <div className="rounded-xl bg-white/5 px-2.5 py-2">
+                <div className="text-[10px] font-extrabold uppercase text-[#F9D43A]">
+                  Bonus Coins
+                </div>
+                <div className="font-display font-bold text-xl text-[#FFD84D] flex items-center justify-center gap-1">
+                  <Coins className="w-4 h-4" /> +{stageWin.coinsEarned}
+                </div>
+              </div>
+              <div className="rounded-xl bg-white/5 px-2.5 py-2">
+                <div className="text-[10px] font-extrabold uppercase text-[#98B4EE]">
+                  Total Score
+                </div>
+                <div className="font-display font-bold text-lg text-white tabular-nums">
+                  {stageWin.totalScore.toLocaleString()}
+                </div>
+              </div>
+              <div className="rounded-xl bg-white/5 px-2.5 py-2">
+                <div className="text-[10px] font-extrabold uppercase text-[#80F2FC]">
+                  Next Stage
+                </div>
+                <div className="font-display font-bold text-sm text-[#80F2FC] truncate">
+                  Stage {stageWin.nextStage} &middot; {stageWin.nextTitle}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex gap-2.5">
+              <button
+                type="button"
+                onClick={handleNextStage}
+                className="flex-1 py-3.5 rounded-2xl bg-gradient-to-b from-[#78EB48] to-[#1DA93B] border-2 border-[#FCE278] font-display font-bold text-base sm:text-lg text-white flex items-center justify-center gap-2 cursor-pointer hover:brightness-105 active:scale-95 shadow-lg"
+              >
+                NEXT STAGE <ArrowRight className="w-5 h-5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundEngine.playClick();
+                  onExitHome();
+                }}
+                aria-label="Home"
+                className="px-4 py-3.5 rounded-2xl slate-btn-bevel font-display font-bold text-base text-white flex items-center justify-center gap-1.5 cursor-pointer hover:brightness-110"
+              >
+                <Home className="w-5 h-5" /> HOME
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Game Over Modal */}
       {gameOver && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#040714]/86 sm:backdrop-blur-sm animate-modal-fade">
@@ -1543,7 +1829,7 @@ export function BevelArena({
                 GAME OVER
               </h2>
               <p className="text-xs font-semibold text-[#B4C6F0] mt-1">
-                Blocks reached the top boundary • Lines: {linesCount} • Max Streak: ×{maxCombo}
+                Stage {stage} &bull; Win Pts: {winningPoints.toLocaleString()} &bull; Lines: {linesCount} &bull; Max Streak: &times;{maxCombo}
               </p>
             </div>
 

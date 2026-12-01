@@ -62,11 +62,54 @@ export function drawNextFromBag(bag: TetrominoPiece[]): {
   return { piece, nextBag: working };
 }
 
+export interface StageConfig {
+  stage: number;
+  title: string;
+  targetLines: number;
+  winPointsReward: number;
+  winCoinsReward: number;
+}
+
+const STAGE_TITLES = [
+  'Sapphire Entry',
+  'Twin Prism',
+  'Emerald Rush',
+  'Ruby Storm',
+  'Golden Crown',
+  'Neon Cascade',
+  'Cosmic Grid',
+];
+
+export function getStageConfig(stage: number): StageConfig {
+  const s = Math.max(1, Math.floor(stage));
+  const title = STAGE_TITLES[s - 1] ?? `Prism Master ${s}`;
+  if (s === 1) {
+    return { stage: 1, title, targetLines: 5, winPointsReward: 500, winCoinsReward: 35 };
+  }
+  if (s === 2) {
+    return { stage: 2, title, targetLines: 8, winPointsReward: 800, winCoinsReward: 50 };
+  }
+  if (s === 3) {
+    return { stage: 3, title, targetLines: 10, winPointsReward: 1200, winCoinsReward: 70 };
+  }
+  return {
+    stage: s,
+    title,
+    targetLines: Math.min(24, 10 + (s - 3) * 2),
+    winPointsReward: 1200 + (s - 3) * 450,
+    winCoinsReward: 70 + (s - 3) * 20,
+  };
+}
+
+export function isStageCompleted(stage: number, stageLinesCleared: number): boolean {
+  return stageLinesCleared >= getStageConfig(stage).targetLines;
+}
+
 /**
- * Gravity drop speed in rows per second, scaling smoothly with player level.
+ * Gravity drop speed in rows per second, scaling smoothly with player level and active stage.
  */
-export function getFallSpeedForLevel(level: number): number {
-  return Math.min(5.5, 1.45 + Math.max(0, level - 1) * 0.34);
+export function getFallSpeedForLevel(level: number, stage = 1): number {
+  return Math.min(6.0, 1.45 + Math.max(0, level - 1) * 0.24 + Math.max(0, stage - 1) * 0.26);
 }
 
 export function canPlacePiece(

@@ -1,4 +1,5 @@
-import { Coins, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Coins, Lock, Plus, Trophy } from 'lucide-react';
+import { getStageConfig } from '../game/engine';
 import { xpRequiredForLevel } from '../game/engine';
 import type { PlayerProgress, UserAccount } from '../game/types';
 import { ASSETS } from '../theme/palette';
@@ -13,6 +14,10 @@ interface FrontPageProps {
   user: UserAccount;
   progress: PlayerProgress;
   dailyAvailable: boolean;
+  unlockedStage: number;
+  selectedStage: number;
+  winningPointsTotal: number;
+  onSelectStage: (stage: number) => void;
   onPlay: () => void;
   onOpenModal: (modal: ActiveModal) => void;
 }
@@ -21,9 +26,16 @@ export function FrontPage({
   user,
   progress,
   dailyAvailable,
+  unlockedStage,
+  selectedStage,
+  winningPointsTotal,
+  onSelectStage,
   onPlay,
   onOpenModal,
 }: FrontPageProps) {
+  const stageCfg = getStageConfig(selectedStage);
+  const canGoPrevStage = selectedStage > 1;
+  const canGoNextStage = selectedStage < unlockedStage;
   const xpPercent = Math.min(100, Math.round((progress.xp / xpRequiredForLevel(progress.level)) * 100));
 
   return (
@@ -145,6 +157,54 @@ export function FrontPage({
                 className="h-full bg-gradient-to-r from-[#80F2FC] to-[#84F044] transition-all duration-300"
                 style={{ width: `${xpPercent}%` }}
               />
+            </div>
+          </div>
+
+          {/* Stage Selector & Winning Points Card */}
+          <div className="mt-2.5 w-full max-w-[320px] rounded-2xl bg-[#101A3C]/90 border border-[#5D7BE0]/40 px-3 py-2 shadow-[0_10px_24px_rgba(0,0,0,0.42)] backdrop-blur-md">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                aria-label="Previous Stage"
+                disabled={!canGoPrevStage}
+                onClick={() => onSelectStage(selectedStage - 1)}
+                className="w-7 h-7 rounded-lg bg-[#1A2959] border border-[#5E7CE2]/40 flex items-center justify-center text-[#9CC7FF] hover:bg-[#243978] disabled:opacity-35 disabled:cursor-not-allowed transition cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+
+              <div className="flex flex-col items-center text-center min-w-0">
+                <span className="font-display font-extrabold text-[13px] tracking-wider text-[#90EEFF] uppercase truncate">
+                  STAGE {stageCfg.stage} &middot; {stageCfg.title}
+                </span>
+                <span className="text-[10.5px] text-[#B8CCF5] font-semibold">
+                  Goal: {stageCfg.targetLines} Lines &bull; Win +{stageCfg.winPointsReward} Pts
+                </span>
+              </div>
+
+              <button
+                type="button"
+                aria-label={canGoNextStage ? 'Next Unlocked Stage' : 'Next Stage Locked'}
+                disabled={!canGoNextStage}
+                onClick={() => onSelectStage(selectedStage + 1)}
+                className="w-7 h-7 rounded-lg bg-[#1A2959] border border-[#5E7CE2]/40 flex items-center justify-center text-[#9CC7FF] hover:bg-[#243978] disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+              >
+                {canGoNextStage ? (
+                  <ChevronRight className="w-4 h-4" />
+                ) : (
+                  <Lock className="w-3.5 h-3.5 text-[#F6B94D]" />
+                )}
+              </button>
+            </div>
+
+            <div className="mt-1.5 pt-1.5 border-t border-white/10 flex items-center justify-between text-[10.5px] font-bold">
+              <span className="text-[#8FB0EC]">
+                Unlocked: Stage {unlockedStage}
+              </span>
+              <span className="flex items-center gap-1 text-[#FFD84D]">
+                <Trophy className="w-3 h-3" />
+                {winningPointsTotal.toLocaleString()} Win Pts
+              </span>
             </div>
           </div>
         </div>

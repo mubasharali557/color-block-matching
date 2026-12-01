@@ -27,6 +27,42 @@ const ProfileModal = lazy(() =>
 );
 
 const SETTINGS_KEY = 'block_burst_settings_v1';
+const STAGE_STORAGE_PREFIX = 'prism_stage_state_';
+
+interface StoredStageState {
+  unlockedStage: number;
+  selectedStage: number;
+  winningPointsTotal: number;
+}
+
+const DEFAULT_STAGE_STATE: StoredStageState = {
+  unlockedStage: 1,
+  selectedStage: 1,
+  winningPointsTotal: 0,
+};
+
+function loadStageState(userId: string): StoredStageState {
+  try {
+    const raw = localStorage.getItem(`${STAGE_STORAGE_PREFIX}${userId}`);
+    if (!raw) return DEFAULT_STAGE_STATE;
+    const parsed = JSON.parse(raw) as Partial<StoredStageState>;
+    const unlockedStage = Math.max(1, Math.floor(Number(parsed.unlockedStage) || 1));
+    const selectedRaw = Math.max(1, Math.floor(Number(parsed.selectedStage) || unlockedStage));
+    const selectedStage = Math.min(selectedRaw, unlockedStage);
+    const winningPointsTotal = Math.max(0, Math.floor(Number(parsed.winningPointsTotal) || 0));
+    return { unlockedStage, selectedStage, winningPointsTotal };
+  } catch {
+    return DEFAULT_STAGE_STATE;
+  }
+}
+
+function saveStageState(userId: string, state: StoredStageState): void {
+  try {
+    localStorage.setItem(`${STAGE_STORAGE_PREFIX}${userId}`, JSON.stringify(state));
+  } catch {
+    // ignore storage quota errors
+  }
+}
 
 const DEFAULT_SETTINGS: GameSettings = {
   soundEnabled: true,
@@ -84,6 +120,7 @@ export function App() {
   const [screen, setScreen] = useState<'front' | 'play'>('front');
   const [activeModal, setActiveModal] = useState<ActiveModal>(null);
   const [settings, setSettings] = useState<GameSettings>(() => loadSettings());
+  const [stageState, setStageState] = useState<StoredStageState>(DEFAULT_STAGE_STATE);
 
   const pendingSyncRef = useRef<PendingSyncBatch | null>(null);
   const syncTimerRef = useRef<number | null>(null);
@@ -153,6 +190,7 @@ export function App() {
         setUser(res.user);
         setProgress(res.playerData);
         setTransactions(res.transactions || []);
+        setStageState(loadStageState(res.user.id));
       })
       .catch(() => {
         if (cancelled) return;
@@ -172,6 +210,7 @@ export function App() {
     setUser(session.user);
     setProgress(session.playerData);
     setTransactions(session.transactions || []);
+    setStageState(loadStageState(session.user.id));
     setScreen('front');
     setActiveModal(null);
   }, []);
@@ -188,9 +227,40 @@ export function App() {
     setUser(null);
     setProgress(null);
     setTransactions([]);
+    setStageState(DEFAULT_STAGE_STATE);
     setActiveModal(null);
     setScreen('front');
   }, [flushPendingSync]);
+
+  const handleSelectStage = useCallback(
+    (nextStage: number) => {
+      soundEngine.playClick();
+      setStageState((prev) => {
+        const clamped = Math.max(1, Math.min(nextStage, prev.unlockedStage));
+        const next: StoredStageState = { ...prev, selectedStage: clamped };
+        if (user) saveStageState(user.id, next);
+        return next;
+      });
+    },
+    [user],
+  );
+
+  const handleStageUnlocked = useCallback(
+    (nextUnlockedStage: number, stageWinPoints: number) => {
+      setStageState((prev) => {
+        const unlockedStage = Math.max(prev.unlockedStage, nextUnlockedStage);
+        const next: StoredStageState = {
+          unlockedStage,
+          selectedStage: nextUnlockedStage,
+          winningPointsTotal: prev.winningPointsTotal + Math.max(0, stageWinPoints),
+        };
+        if (user) saveStageState(user.id, next);
+        return next;
+      });
+      void flushPendingSync();
+    },
+    [user, flushPendingSync],
+  );
 
   const handleUpdateSettings = useCallback((patch: Partial<GameSettings>) => {
     soundEngine.playClick();
@@ -411,6 +481,10 @@ export function App() {
             user={user}
             progress={progress}
             dailyAvailable={dailyAvailable}
+            unlockedStage={stageState.unlockedStage}
+            selectedStage={stageState.selectedStage}
+            winningPointsTotal={stageState.winningPointsTotal}
+            onSelectStage={handleSelectStage}
             onPlay={() => {
               soundEngine.playClick();
               setScreen('play');
@@ -425,6 +499,9 @@ export function App() {
             user={user}
             settings={settings}
             progress={progress}
+            initialStage={stageState.selectedStage}
+            unlockedStage={stageState.unlockedStage}
+            onStageUnlocked={handleStageUnlocked}
             onUpdateSettings={handleUpdateSettings}
             onRecordProgress={handleRecordProgress}
             onPurchaseConsumable={handleBuyConsumable}
