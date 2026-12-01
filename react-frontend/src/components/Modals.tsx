@@ -322,7 +322,7 @@ export function GameModals({
                             </div>
                             <div className="min-w-0">
                               <div className="font-bold text-white text-xs sm:text-sm truncate">
-                                Hammer Smash ({progress.hammers})
+                                Blast Hammer ({progress.hammers})
                               </div>
                               <div className="text-[11px] sm:text-xs text-[#9BB4E8] truncate">Clears a 3×3 block zone</div>
                             </div>
@@ -348,9 +348,9 @@ export function GameModals({
                             </div>
                             <div className="min-w-0">
                               <div className="font-bold text-white text-xs sm:text-sm truncate">
-                                Queue Refresh ×2 ({progress.refreshes})
+                                Next Piece Swap ×2 ({progress.refreshes})
                               </div>
-                              <div className="text-[11px] sm:text-xs text-[#9BB4E8] truncate">Swap upcoming 3 shapes</div>
+                              <div className="text-[11px] sm:text-xs text-[#9BB4E8] truncate">Reroll upcoming Tetromino</div>
                             </div>
                           </div>
                           <button

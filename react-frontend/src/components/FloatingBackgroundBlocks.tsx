@@ -15,90 +15,66 @@ interface ClusterSpec {
 
 const FLOATING_CLUSTERS: ClusterSpec[] = [
   {
-    id: 'top-left-red',
-    color: 'red',
+    id: 'top-left-gold-t',
+    color: 'yellow',
+    cells: [
+      [0, 0],
+      [0, 1],
+      [0, 2],
+      [1, 1],
+    ],
+    className: 'top-[20%] -left-1 sm:left-3',
+    baseRotate: -12,
+    floatY: -9,
+    duration: 4.8,
+    delay: 0,
+    cellSizeClass: 'w-6 h-6 min-[390px]:w-7 min-[390px]:h-7 sm:w-9 sm:h-9',
+  },
+  {
+    id: 'top-right-blue-i',
+    color: 'blue',
     cells: [
       [0, 0],
       [1, 0],
       [2, 0],
     ],
-    className: 'top-[22%] -left-2 sm:left-3',
-    baseRotate: -30,
-    floatY: -9,
-    duration: 4.8,
-    delay: 0,
-    cellSizeClass: 'w-6 h-6 min-[390px]:w-8 min-[390px]:h-8 sm:w-10 sm:h-10',
+    className: 'top-[24%] right-1 sm:right-5',
+    baseRotate: 14,
+    floatY: -8,
+    duration: 4.9,
+    delay: 0.4,
+    cellSizeClass: 'w-6 h-6 min-[390px]:w-7 min-[390px]:h-7 sm:w-9 sm:h-9',
   },
   {
-    id: 'top-left-blue',
-    color: 'blue',
+    id: 'bottom-left-green-l',
+    color: 'green',
     cells: [
       [0, 0],
       [1, 0],
+      [2, 0],
+      [2, 1],
     ],
-    className: 'top-[36%] left-2 sm:left-10',
-    baseRotate: 18,
-    floatY: 8,
+    className: 'bottom-[21%] left-1 sm:left-6',
+    baseRotate: -10,
+    floatY: -10,
     duration: 5.2,
-    delay: 0.6,
-    cellSizeClass: 'w-6 h-6 min-[390px]:w-8 min-[390px]:h-8 sm:w-10 sm:h-10',
+    delay: 0.5,
+    cellSizeClass: 'w-6 h-6 min-[390px]:w-7 min-[390px]:h-7 sm:w-9 sm:h-9',
   },
   {
-    id: 'top-right-green',
-    color: 'green',
+    id: 'bottom-right-red-j',
+    color: 'red',
     cells: [
       [0, 1],
-      [1, 0],
       [1, 1],
-    ],
-    className: 'top-[26%] right-0.5 sm:right-4',
-    baseRotate: 22,
-    floatY: -8,
-    duration: 4.6,
-    delay: 0.3,
-    cellSizeClass: 'w-6 h-6 min-[390px]:w-8 min-[390px]:h-8 sm:w-10 sm:h-10',
-  },
-  {
-    id: 'top-right-yellow',
-    color: 'yellow',
-    cells: [
-      [0, 0],
       [1, 0],
     ],
-    className: 'top-[39%] right-3 sm:right-11',
-    baseRotate: -24,
-    floatY: 8,
-    duration: 5.4,
-    delay: 0.9,
-    cellSizeClass: 'w-5 h-5 min-[390px]:w-7 min-[390px]:h-7 sm:w-9 sm:h-9',
-  },
-  {
-    id: 'bottom-left-green',
-    color: 'green',
-    cells: [
-      [0, 0],
-      [1, 0],
-    ],
-    className: 'bottom-[21%] left-2 sm:left-8',
-    baseRotate: -26,
-    floatY: -10,
-    duration: 5.0,
-    delay: 0.4,
-    cellSizeClass: 'w-6 h-6 min-[390px]:w-8 min-[390px]:h-8 sm:w-10 sm:h-10',
-  },
-  {
-    id: 'bottom-right-orange',
-    color: 'orange',
-    cells: [
-      [0, 0],
-      [1, 0],
-    ],
-    className: 'bottom-[22%] right-2 sm:right-8',
-    baseRotate: 24,
+    className: 'bottom-[22%] right-2 sm:right-7',
+    baseRotate: 12,
     floatY: 9,
-    duration: 4.9,
-    delay: 0.7,
-    cellSizeClass: 'w-6 h-6 min-[390px]:w-8 min-[390px]:h-8 sm:w-10 sm:h-10',
+    duration: 5.0,
+    delay: 0.8,
+    cellSizeClass: 'w-6 h-6 min-[390px]:w-7 min-[390px]:h-7 sm:w-9 sm:h-9',
   },
 ];
 
@@ -123,7 +99,7 @@ export function FloatingBackgroundBlocks() {
           <div
             key={cluster.id}
             style={style}
-            className={`absolute grid gap-0.5 opacity-85 animate-float-cluster ${cluster.className}`}
+            className={`absolute grid gap-[2px] opacity-90 animate-float-cluster ${cluster.className}`}
           >
             {cluster.cells.map(([r, c], idx) => (
               <img
@@ -134,7 +110,7 @@ export function FloatingBackgroundBlocks() {
                 draggable={false}
                 decoding="async"
                 style={{ gridRowStart: r + 1, gridColumnStart: c + 1 }}
-                className={`${cluster.cellSizeClass} object-contain`}
+                className={`${cluster.cellSizeClass} object-cover rounded-[2px] shadow`}
               />
             ))}
           </div>

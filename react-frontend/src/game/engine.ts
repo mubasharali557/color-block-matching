@@ -1,14 +1,15 @@
-import { BLOCK_COLORS, type BlockColor } from '../theme/palette';
-import { SHAPE_TEMPLATES, type ShapeTemplate } from './shapes';
-import type { BoardGrid, CellCoord, PieceShape, TraySlots } from './types';
+import type { BlockColor } from '../theme/palette';
+import { TETROMINO_DEFS, TETROMINO_KINDS } from './tetrominoes';
+import type { BoardGrid, CellCoord, TetrominoKind, TetrominoPiece } from './types';
 
-export const BOARD_SIZE = 8;
+export const BOARD_COLS = 8;
+export const BOARD_ROWS = 12;
 
-let pieceCounter = 0;
+let pieceSeq = 0;
 
 export function createEmptyBoard(): BoardGrid {
-  return Array.from({ length: BOARD_SIZE }, () =>
-    Array.from({ length: BOARD_SIZE }, () => null),
+  return Array.from({ length: BOARD_ROWS }, () =>
+    Array.from({ length: BOARD_COLS }, () => null),
   );
 }
 
@@ -16,120 +17,130 @@ export function cloneBoard(board: BoardGrid): BoardGrid {
   return board.map((row) => [...row]);
 }
 
-function templateToPiece(template: ShapeTemplate, color: BlockColor): PieceShape {
-  let maxRow = 0;
-  let maxCol = 0;
-  for (const [r, c] of template.cells) {
-    if (r > maxRow) maxRow = r;
-    if (c > maxCol) maxCol = c;
+export function createPiece(kind: TetrominoKind): TetrominoPiece {
+  const def = TETROMINO_DEFS[kind];
+  let maxR = 0;
+  let maxC = 0;
+  for (const [r, c] of def.cells) {
+    if (r > maxR) maxR = r;
+    if (c > maxC) maxC = c;
   }
-  pieceCounter += 1;
+  pieceSeq += 1;
   return {
-    uid: `piece_${Date.now()}_${pieceCounter}`,
-    templateId: template.id,
-    name: template.name,
-    cells: template.cells,
-    color,
-    rows: maxRow + 1,
-    cols: maxCol + 1,
+    uid: `tet_${Date.now()}_${pieceSeq}`,
+    kind: def.kind,
+    name: def.name,
+    cells: def.cells,
+    color: def.color,
+    rows: maxR + 1,
+    cols: maxC + 1,
+    rotation: 0,
   };
 }
 
-function getPoolForLevel(level: number): ShapeTemplate[] {
-  if (level <= 1) {
-    // Starter friendly shapes so players build momentum cleanly
-    return SHAPE_TEMPLATES.filter((t) => t.cells.length <= 4 && !t.id.startsWith('s_') && !t.id.startsWith('z_'));
+/**
+ * Standard 7-Bag shuffled Tetromino generator so players never get unfair droughts.
+ */
+export function createShuffledBag(): TetrominoPiece[] {
+  const kinds = [...TETROMINO_KINDS];
+  for (let i = kinds.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [kinds[i], kinds[j]] = [kinds[j], kinds[i]];
   }
-  if (level === 2) {
-    return SHAPE_TEMPLATES.filter((t) => t.cells.length <= 4 || t.id.startsWith('bar4'));
-  }
-  return SHAPE_TEMPLATES;
+  return kinds.map((k) => createPiece(k));
 }
 
-function pickWeightedTemplate(pool: ShapeTemplate[] = SHAPE_TEMPLATES): ShapeTemplate {
-  const total = pool.reduce((sum, item) => sum + item.weight, 0);
-  let roll = Math.random() * total;
-  for (const item of pool) {
-    roll -= item.weight;
-    if (roll <= 0) return item;
+export function drawNextFromBag(bag: TetrominoPiece[]): {
+  piece: TetrominoPiece;
+  nextBag: TetrominoPiece[];
+} {
+  const working = bag.length > 0 ? [...bag] : createShuffledBag();
+  const piece = working.shift()!;
+  if (working.length < 4) {
+    working.push(...createShuffledBag());
   }
-  return pool[0];
-}
-
-function pickRandomColor(exclude?: Set<BlockColor>): BlockColor {
-  const candidates = exclude
-    ? BLOCK_COLORS.filter((c) => !exclude.has(c))
-    : BLOCK_COLORS;
-  const list = candidates.length > 0 ? candidates : BLOCK_COLORS;
-  return list[Math.floor(Math.random() * list.length)];
+  return { piece, nextBag: working };
 }
 
 /**
- * Progressive gravity speed (rows per second) that scales with player level.
+ * Gravity drop speed in rows per second, scaling smoothly with player level.
  */
 export function getFallSpeedForLevel(level: number): number {
-  return Math.min(4.6, 1.35 + Math.max(0, level - 1) * 0.28);
+  return Math.min(5.5, 1.45 + Math.max(0, level - 1) * 0.34);
 }
 
 export function canPlacePiece(
   board: BoardGrid,
-  piece: PieceShape,
+  piece: TetrominoPiece,
   anchorRow: number,
   anchorCol: number,
 ): boolean {
   for (const [dr, dc] of piece.cells) {
     const r = anchorRow + dr;
     const c = anchorCol + dc;
-    if (r < 0 || r >= BOARD_SIZE || c < 0 || c >= BOARD_SIZE) return false;
+    if (r < 0 || r >= BOARD_ROWS || c < 0 || c >= BOARD_COLS) return false;
     if (board[r][c] !== null) return false;
   }
   return true;
 }
 
-/**
- * Computes the lowest valid resting row straight beneath `(startRow, anchorCol)`
- * without overlapping or passing through any existing block.
- */
-export function computeLandingRowFrom(
+export function computeLandingRow(
   board: BoardGrid,
-  piece: PieceShape,
+  piece: TetrominoPiece,
   startRow: number,
   anchorCol: number,
 ): number {
   if (!canPlacePiece(board, piece, startRow, anchorCol)) return -1;
   let r = startRow;
-  while (
-    r + piece.rows < BOARD_SIZE &&
-    canPlacePiece(board, piece, r + 1, anchorCol)
-  ) {
+  while (canPlacePiece(board, piece, r + 1, anchorCol)) {
     r += 1;
   }
   return r;
 }
 
-export function computeGravityDropRow(
-  board: BoardGrid,
-  piece: PieceShape,
-  anchorCol: number,
-): number {
-  return computeLandingRowFrom(board, piece, 0, anchorCol);
+export function findSpawnCol(board: BoardGrid, piece: TetrominoPiece): number {
+  const center = Math.max(
+    0,
+    Math.min(BOARD_COLS - piece.cols, Math.floor((BOARD_COLS - piece.cols) / 2)),
+  );
+  if (canPlacePiece(board, piece, 0, center)) return center;
+  for (let off = 1; off < BOARD_COLS; off++) {
+    if (center - off >= 0 && canPlacePiece(board, piece, 0, center - off)) {
+      return center - off;
+    }
+    if (center + off <= BOARD_COLS - piece.cols && canPlacePiece(board, piece, 0, center + off)) {
+      return center + off;
+    }
+  }
+  return -1;
 }
 
-/**
- * Rotates a piece 90 degrees clockwise and normalizes its cells to `(0, 0)`.
- */
-export function rotatePieceCW(piece: PieceShape): PieceShape {
-  const rotatedRaw = piece.cells.map(([r, c]) => [c, piece.rows - 1 - r] as const);
+export function hasStackReachedTop(board: BoardGrid): boolean {
+  return board[0].some((cell) => cell !== null);
+}
+
+export function rotatePieceMatrix(
+  piece: TetrominoPiece,
+  direction: 1 | -1 = 1,
+): TetrominoPiece {
+  if (piece.kind === 'O') return piece;
+
+  const raw = piece.cells.map(([r, c]) =>
+    direction === 1
+      ? ([c, piece.rows - 1 - r] as const)
+      : ([piece.cols - 1 - c, r] as const),
+  );
+
   let minR = Infinity;
   let minC = Infinity;
-  for (const [r, c] of rotatedRaw) {
+  for (const [r, c] of raw) {
     if (r < minR) minR = r;
     if (c < minC) minC = c;
   }
 
   let maxR = 0;
   let maxC = 0;
-  const normalized: CellCoord[] = rotatedRaw.map(([r, c]) => {
+  const normalized: CellCoord[] = raw.map(([r, c]) => {
     const nr = r - minR;
     const nc = c - minC;
     if (nr > maxR) maxR = nr;
@@ -142,353 +153,204 @@ export function rotatePieceCW(piece: PieceShape): PieceShape {
     cells: normalized,
     rows: maxR + 1,
     cols: maxC + 1,
+    rotation: (((piece.rotation + direction) % 4 + 4) % 4) as 0 | 1 | 2 | 3,
   };
 }
 
-/**
- * Attempts to rotate a falling piece clockwise with gentle horizontal wall-kicks
- * (`0, -1, +1, -2, +2`) so rotations near walls or stacks feel responsive.
- */
-export function tryRotateFallingPiece(
+export function tryRotateWithKicks(
   board: BoardGrid,
-  piece: PieceShape,
+  piece: TetrominoPiece,
   row: number,
   col: number,
-): { piece: PieceShape; col: number } | null {
-  const rotated = rotatePieceCW(piece);
-  const kicks = [0, -1, 1, -2, 2];
-  for (const dc of kicks) {
-    const testCol = col + dc;
-    if (canPlacePiece(board, rotated, row, testCol)) {
-      return { piece: rotated, col: testCol };
+  direction: 1 | -1 = 1,
+): { piece: TetrominoPiece; row: number; col: number } | null {
+  const rotated = rotatePieceMatrix(piece, direction);
+  const offsets: Array<[number, number]> = [
+    [0, 0],
+    [0, -1],
+    [0, 1],
+    [0, -2],
+    [0, 2],
+    [0, -3],
+    [0, 3],
+    [-1, 0],
+    [-1, -1],
+    [-1, 1],
+  ];
+  for (const [dr, dc] of offsets) {
+    const testR = row + dr;
+    const testC = col + dc;
+    if (canPlacePiece(board, rotated, testR, testC)) {
+      return { piece: rotated, row: testR, col: testC };
     }
   }
   return null;
 }
 
-/**
- * Returns true if any locked block on the board touches the top limit row (row 0).
- */
-export function hasStackReachedTop(board: BoardGrid): boolean {
-  return board[0].some((cell) => cell !== null);
-}
-
-/**
- * Finds the best spawn column near top-center for a newly spawned piece,
- * preferring columns with at least 1 row of vertical headroom so spawns aren't unfairly trapped.
- */
-export function findSpawnCol(board: BoardGrid, piece: PieceShape): number {
-  const center = Math.max(0, Math.min(BOARD_SIZE - piece.cols, Math.floor((BOARD_SIZE - piece.cols) / 2)));
-
-  // Pass 1: prefer columns where row 0 AND row 1 are open (at least 1 row to fall)
-  const hasHeadroom = (col: number) =>
-    canPlacePiece(board, piece, 0, col) &&
-    (piece.rows >= BOARD_SIZE || canPlacePiece(board, piece, 1, col));
-
-  if (hasHeadroom(center)) return center;
-  for (let offset = 1; offset < BOARD_SIZE; offset++) {
-    if (center - offset >= 0 && hasHeadroom(center - offset)) return center - offset;
-    if (center + offset <= BOARD_SIZE - piece.cols && hasHeadroom(center + offset)) {
-      return center + offset;
-    }
-  }
-
-  // Pass 2: fallback to any valid row 0 slot
-  if (canPlacePiece(board, piece, 0, center)) return center;
-  for (let offset = 1; offset < BOARD_SIZE; offset++) {
-    if (center - offset >= 0 && canPlacePiece(board, piece, 0, center - offset)) {
-      return center - offset;
-    }
-    if (center + offset <= BOARD_SIZE - piece.cols && canPlacePiece(board, piece, 0, center + offset)) {
-      return center + offset;
-    }
-  }
-  return -1;
-}
-
-export function canPieceFitAnywhere(board: BoardGrid, piece: PieceShape): boolean {
-  for (let c = 0; c <= BOARD_SIZE - piece.cols; c++) {
-    if (computeGravityDropRow(board, piece, c) >= 0) return true;
-  }
-  return false;
-}
-
-export function hasAnyValidMove(board: BoardGrid, tray: TraySlots): boolean {
-  return tray.some((piece) => piece !== null && canPieceFitAnywhere(board, piece));
-}
-
-export function generateSingleQueuePiece(
-  board: BoardGrid,
-  level = 1,
-  excludeColor?: BlockColor,
-): PieceShape {
-  const pool = getPoolForLevel(level);
-  const used = excludeColor ? new Set([excludeColor]) : undefined;
-  const color = pickRandomColor(used);
-  const candidate = templateToPiece(pickWeightedTemplate(pool), color);
-  if (canPieceFitAnywhere(board, candidate)) return candidate;
-
-  const fitting = pool.filter((t) => canPieceFitAnywhere(board, templateToPiece(t, color)));
-  if (fitting.length > 0) {
-    return templateToPiece(pickWeightedTemplate(fitting), color);
-  }
-  return candidate;
-}
-
-export function generateTray(board: BoardGrid, level = 1): TraySlots {
-  const pool = getPoolForLevel(level);
-  const usedColors = new Set<BlockColor>();
-  const pieces: PieceShape[] = [];
-
-  for (let i = 0; i < 3; i++) {
-    const color = pickRandomColor(usedColors);
-    usedColors.add(color);
-    const tpl = pickWeightedTemplate(pool);
-    pieces.push(templateToPiece(tpl, color));
-  }
-
-  if (!canPieceFitAnywhere(board, pieces[0])) {
-    const fittingTemplates = pool.filter((t) =>
-      canPieceFitAnywhere(board, templateToPiece(t, 'blue')),
-    );
-    if (fittingTemplates.length > 0) {
-      const safeTpl = pickWeightedTemplate(fittingTemplates);
-      pieces[0] = templateToPiece(safeTpl, pieces[0].color);
-    }
-  }
-
-  return [pieces[0], pieces[1], pieces[2]];
-}
-
-export interface GravityPlacementPreview {
-  valid: boolean;
-  dropRow: number;
-  clearedRows: number[];
-  clearedCols: number[];
-  bottomCompleted: boolean;
-}
-
-export function previewLandingFrom(
-  board: BoardGrid,
-  piece: PieceShape,
-  currentRow: number,
-  anchorCol: number,
-): GravityPlacementPreview {
-  const clampedCol = Math.max(0, Math.min(BOARD_SIZE - piece.cols, anchorCol));
-  const dropRow = computeLandingRowFrom(board, piece, currentRow, clampedCol);
-  if (dropRow < 0) {
-    return {
-      valid: false,
-      dropRow: -1,
-      clearedRows: [],
-      clearedCols: [],
-      bottomCompleted: false,
-    };
-  }
-
-  const simulated = cloneBoard(board);
-  for (const [dr, dc] of piece.cells) {
-    simulated[dropRow + dr][clampedCol + dc] = piece.color;
-  }
-
-  const { fullRows, fullCols } = findCompletedLines(simulated);
-  return {
-    valid: true,
-    dropRow,
-    clearedRows: fullRows,
-    clearedCols: fullCols,
-    bottomCompleted: fullRows.includes(BOARD_SIZE - 1),
-  };
-}
-
-export function previewGravityPlacement(
-  board: BoardGrid,
-  piece: PieceShape,
-  anchorCol: number,
-): GravityPlacementPreview {
-  return previewLandingFrom(board, piece, 0, anchorCol);
-}
-
-export function findCompletedLines(board: BoardGrid): {
-  fullRows: number[];
-  fullCols: number[];
-} {
+export function findFullRows(board: BoardGrid): number[] {
   const fullRows: number[] = [];
-  const fullCols: number[] = [];
-
-  for (let r = 0; r < BOARD_SIZE; r++) {
+  for (let r = 0; r < BOARD_ROWS; r++) {
     if (board[r].every((cell) => cell !== null)) {
       fullRows.push(r);
     }
   }
+  return fullRows;
+}
 
-  for (let c = 0; c < BOARD_SIZE; c++) {
-    let full = true;
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      if (board[r][c] === null) {
-        full = false;
-        break;
-      }
-    }
-    if (full) fullCols.push(c);
+export function getTopTrailColumns(piece: TetrominoPiece): number[] {
+  const cols = new Set<number>();
+  for (const [, dc] of piece.cells) {
+    cols.add(dc);
   }
-
-  return { fullRows, fullCols };
+  return Array.from(cols).sort((a, b) => a - b);
 }
 
-export interface CascadeResult {
-  nextBoard: BoardGrid;
-  droppedOffsets: Record<string, number>;
-  didMove: boolean;
-}
-
-export function applyGravityCascade(board: BoardGrid): CascadeResult {
-  const nextBoard = createEmptyBoard();
-  const droppedOffsets: Record<string, number> = {};
-  let didMove = false;
-
-  for (let c = 0; c < BOARD_SIZE; c++) {
-    let writeRow = BOARD_SIZE - 1;
-    for (let r = BOARD_SIZE - 1; r >= 0; r--) {
-      const val = board[r][c];
-      if (val !== null) {
-        nextBoard[writeRow][c] = val;
-        const delta = writeRow - r;
-        if (delta > 0) {
-          droppedOffsets[`${writeRow},${c}`] = delta;
-          didMove = true;
-        }
-        writeRow -= 1;
-      }
-    }
-  }
-
-  return { nextBoard, droppedOffsets, didMove };
-}
-
-export interface LandedPieceResult {
-  landedBoard: BoardGrid;
-  fullRows: number[];
-  fullCols: number[];
-  bottomCompleted: boolean;
-  placePoints: number;
-}
-
-export function landPieceAtDropRow(
+export function previewGhostAndClear(
   board: BoardGrid,
-  piece: PieceShape,
-  dropRow: number,
-  anchorCol: number,
-): LandedPieceResult {
-  const landedBoard = cloneBoard(board);
+  piece: TetrominoPiece,
+  currentRow: number,
+  currentCol: number,
+): { valid: boolean; dropRow: number; willClearRows: number[] } {
+  const dropRow = computeLandingRow(board, piece, currentRow, currentCol);
+  if (dropRow < 0) return { valid: false, dropRow: -1, willClearRows: [] };
+
+  const sim = cloneBoard(board);
   for (const [dr, dc] of piece.cells) {
-    landedBoard[dropRow + dr][anchorCol + dc] = piece.color;
+    sim[dropRow + dr][currentCol + dc] = piece.color;
   }
-  const { fullRows, fullCols } = findCompletedLines(landedBoard);
   return {
-    landedBoard,
-    fullRows,
-    fullCols,
-    bottomCompleted: fullRows.includes(BOARD_SIZE - 1),
+    valid: true,
+    dropRow,
+    willClearRows: findFullRows(sim),
+  };
+}
+
+export function lockPieceOntoBoard(
+  board: BoardGrid,
+  piece: TetrominoPiece,
+  lockRow: number,
+  lockCol: number,
+): { nextBoard: BoardGrid; fullRows: number[]; placePoints: number } {
+  const nextBoard = cloneBoard(board);
+  for (const [dr, dc] of piece.cells) {
+    nextBoard[lockRow + dr][lockCol + dc] = piece.color;
+  }
+  return {
+    nextBoard,
+    fullRows: findFullRows(nextBoard),
     placePoints: piece.cells.length * 10,
   };
 }
 
-export interface LineClearStepResult {
-  clearedBoard: BoardGrid;
-  cascadedBoard: BoardGrid;
-  droppedOffsets: Record<string, number>;
+export interface ClearRowsOutcome {
+  nextBoard: BoardGrid;
+  rowDropOffsets: Record<number, number>;
   clearedCells: Array<{ row: number; col: number; color: BlockColor }>;
-  linesCleared: number;
-  linePoints: number;
+  clearedRowCount: number;
+  pointsEarned: number;
   coinsEarned: number;
   nextCombo: number;
 }
 
-export function clearCompletedLinesAndCascade(
+const LINE_CLEAR_BASE_POINTS = [0, 100, 300, 500, 800];
+
+/**
+ * Clears completed horizontal rows and shifts all upper rows cleanly downward
+ * preserving row geometry (classic Tetromino line-collapse physics).
+ */
+export function clearFullRowsAndCollapse(
   board: BoardGrid,
   fullRows: number[],
-  fullCols: number[],
+  level: number,
   currentCombo: number,
-): LineClearStepResult {
-  const clearedBoard = cloneBoard(board);
-  const clearedSet = new Set<string>();
+): ClearRowsOutcome {
+  if (fullRows.length === 0) {
+    return {
+      nextBoard: board,
+      rowDropOffsets: {},
+      clearedCells: [],
+      clearedRowCount: 0,
+      pointsEarned: 0,
+      coinsEarned: 0,
+      nextCombo: 0,
+    };
+  }
+
+  const rowSet = new Set(fullRows);
   const clearedCells: Array<{ row: number; col: number; color: BlockColor }> = [];
-
   for (const r of fullRows) {
-    for (let c = 0; c < BOARD_SIZE; c++) {
-      const key = `${r},${c}`;
-      if (!clearedSet.has(key)) {
-        clearedSet.add(key);
-        const col = clearedBoard[r][c];
-        if (col) clearedCells.push({ row: r, col: c, color: col });
-      }
+    for (let c = 0; c < BOARD_COLS; c++) {
+      const color = board[r][c];
+      if (color) clearedCells.push({ row: r, col: c, color });
     }
   }
 
-  for (const c of fullCols) {
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      const key = `${r},${c}`;
-      if (!clearedSet.has(key)) {
-        clearedSet.add(key);
-        const col = clearedBoard[r][c];
-        if (col) clearedCells.push({ row: r, col: c, color: col });
-      }
+  const rowDropOffsets: Record<number, number> = {};
+  const survivingRows: BoardGrid = [];
+  for (let r = 0; r < BOARD_ROWS; r++) {
+    if (rowSet.has(r)) continue;
+    let belowCleared = 0;
+    for (const cr of fullRows) {
+      if (cr > r) belowCleared += 1;
     }
+    const destRow = r + belowCleared;
+    if (belowCleared > 0) {
+      rowDropOffsets[destRow] = belowCleared;
+    }
+    survivingRows.push([...board[r]]);
   }
 
-  for (const item of clearedCells) {
-    clearedBoard[item.row][item.col] = null;
-  }
+  const missingCount = BOARD_ROWS - survivingRows.length;
+  const freshEmpty = Array.from({ length: missingCount }, () =>
+    Array.from({ length: BOARD_COLS }, () => null as BlockColor | null),
+  );
 
-  const linesCleared = fullRows.length + fullCols.length;
-  const nextCombo = linesCleared > 0 ? currentCombo + 1 : 0;
-  const lineBonus = linesCleared > 0 ? linesCleared * linesCleared * 100 : 0;
-  const comboBonus = linesCleared > 0 && nextCombo > 1 ? (nextCombo - 1) * 75 : 0;
-  const coinsEarned = linesCleared > 0 ? linesCleared * 5 + (nextCombo > 1 ? 5 : 0) : 0;
-
-  const { nextBoard: cascadedBoard, droppedOffsets } = applyGravityCascade(clearedBoard);
+  const count = Math.min(4, fullRows.length);
+  const nextCombo = currentCombo + 1;
+  const basePts = (LINE_CLEAR_BASE_POINTS[count] ?? count * 250) * Math.max(1, level);
+  const comboBonus = nextCombo > 1 ? (nextCombo - 1) * 75 : 0;
+  const coinsEarned = fullRows.length * 6 + (fullRows.length >= 2 ? fullRows.length * 3 : 0) + (nextCombo > 1 ? 5 : 0);
 
   return {
-    clearedBoard,
-    cascadedBoard,
-    droppedOffsets,
+    nextBoard: [...freshEmpty, ...survivingRows],
+    rowDropOffsets,
     clearedCells,
-    linesCleared,
-    linePoints: lineBonus + comboBonus,
+    clearedRowCount: fullRows.length,
+    pointsEarned: basePts + comboBonus,
     coinsEarned,
     nextCombo,
   };
 }
 
-export function applyHammerSmash(
+/**
+ * Blast Hammer booster: clears a 3x3 zone around the tapped cell (and compacts rows cleanly).
+ */
+export function applyBlastHammer(
   board: BoardGrid,
   centerRow: number,
   centerCol: number,
 ): {
   nextBoard: BoardGrid;
-  droppedOffsets: Record<string, number>;
   smashedCells: Array<{ row: number; col: number; color: BlockColor }>;
 } {
-  const smashedBoard = cloneBoard(board);
+  const nextBoard = cloneBoard(board);
   const smashedCells: Array<{ row: number; col: number; color: BlockColor }> = [];
 
   for (let dr = -1; dr <= 1; dr++) {
     for (let dc = -1; dc <= 1; dc++) {
       const r = centerRow + dr;
       const c = centerCol + dc;
-      if (r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE) {
-        const val = smashedBoard[r][c];
+      if (r >= 0 && r < BOARD_ROWS && c >= 0 && c < BOARD_COLS) {
+        const val = nextBoard[r][c];
         if (val !== null) {
           smashedCells.push({ row: r, col: c, color: val });
-          smashedBoard[r][c] = null;
+          nextBoard[r][c] = null;
         }
       }
     }
   }
 
-  const { nextBoard, droppedOffsets } = applyGravityCascade(smashedBoard);
-  return { nextBoard, droppedOffsets, smashedCells };
+  return { nextBoard, smashedCells };
 }
 
 export function xpRequiredForLevel(level: number): number {

@@ -16,8 +16,8 @@ import { ASSETS } from './theme/palette';
 const FrontPage = lazy(() =>
   import('./components/FrontPage').then((m) => ({ default: m.FrontPage })),
 );
-const GameplayScreen = lazy(() =>
-  import('./components/GameplayScreen').then((m) => ({ default: m.GameplayScreen })),
+const BevelArena = lazy(() =>
+  import('./components/BevelArena').then((m) => ({ default: m.BevelArena })),
 );
 const GameModals = lazy(() =>
   import('./components/Modals').then((m) => ({ default: m.GameModals })),
@@ -421,7 +421,7 @@ export function App() {
             }}
           />
         ) : (
-          <GameplayScreen
+          <BevelArena
             user={user}
             settings={settings}
             progress={progress}

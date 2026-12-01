@@ -3,18 +3,18 @@ import type { BlockColor } from '../theme/palette';
 export type CellValue = BlockColor | null;
 export type BoardGrid = CellValue[][];
 export type CellCoord = readonly [number, number]; // [row, col]
+export type TetrominoKind = 'T' | 'L' | 'J' | 'I' | 'O' | 'S' | 'Z';
 
-export interface PieceShape {
+export interface TetrominoPiece {
   uid: string;
-  templateId: string;
+  kind: TetrominoKind;
   name: string;
   cells: CellCoord[];
   color: BlockColor;
   rows: number;
   cols: number;
+  rotation: 0 | 1 | 2 | 3;
 }
-
-export type TraySlots = [PieceShape | null, PieceShape | null, PieceShape | null];
 
 export type BoardThemeId = 'sapphire' | 'cosmic' | 'emerald' | 'solar';
 export type NutId = 'steel_hex' | 'gold_hex' | 'titanium' | 'plasma_nut';

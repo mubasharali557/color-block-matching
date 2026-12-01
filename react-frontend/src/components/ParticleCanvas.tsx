@@ -52,7 +52,7 @@ export function ParticleCanvas({ burst }: ParticleCanvasProps) {
     const rect = canvas.getBoundingClientRect();
     sizeRef.current = { width: rect.width, height: rect.height };
     const cellW = rect.width / 8;
-    const cellH = rect.height / 8;
+    const cellH = rect.height / 12;
 
     const perCell = burst.cells.length > 10 ? 7 : 10;
     for (const cell of burst.cells) {

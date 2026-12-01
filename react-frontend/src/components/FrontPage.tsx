@@ -101,7 +101,7 @@ export function FrontPage({
             type="button"
             onClick={onPlay}
             className="relative group cursor-pointer focus:outline-none rounded-[28px] sm:rounded-[36px] play-cta-glow shine-sweep overflow-hidden w-[212px] h-[118px] min-[390px]:w-[246px] min-[390px]:h-[136px] sm:w-[288px] sm:h-[160px] [@media(max-height:650px)]:w-[190px] [@media(max-height:650px)]:h-[106px] flex flex-col items-center justify-center hover:scale-[1.04] hover:-translate-y-0.5 active:scale-95 active:translate-y-0.5"
-            aria-label="Play Block Burst"
+            aria-label="Play Prism Drop"
           >
             <img
               src={ASSETS.btnPlay}

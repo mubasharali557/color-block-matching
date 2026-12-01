@@ -1,96 +1,119 @@
-export type BlockColor = 'red' | 'blue' | 'green' | 'yellow' | 'orange' | 'purple';
+export type BlockColor =
+  | 'yellow'
+  | 'green'
+  | 'red'
+  | 'blue'
+  | 'cyan'
+  | 'purple'
+  | 'orange';
 
 export interface BlockThemeMeta {
   id: BlockColor;
   label: string;
   hex: string;
+  bevelTop: string;
+  bevelSide: string;
+  bevelBottom: string;
   glow: string;
   particleColors: string[];
   sprite: string;
 }
 
-/**
- * Palette values sampled directly from the Nano Banana generated backgrounds
- * (`bg_gameplay.jpg` and `bg_frontpage.jpg`) to ensure cohesive visual harmony
- * across both the React frontend and the Unity project.
- */
-export const NANO_PALETTE = {
-  bgDeep: '#070B1E',
-  bgSlate: '#0F172A',
-  boardOuterTop: '#263356',
-  boardOuterBot: '#151D36',
-  boardInner: '#18213B',
-  boardCell: '#1E2947',
-  boardGridLine: '#2B3A63',
-  trayTop: '#475B8E',
-  trayBot: '#2D3C63',
-  accentGold: '#FBCF38',
-  accentGoldDeep: '#E29412',
-  accentCyan: '#80F2FC',
-  accentMagenta: '#91577F',
-  playGreenTop: '#84F044',
-  playGreenBot: '#20BF49',
-} as const;
-
 export const BLOCK_META: Record<BlockColor, BlockThemeMeta> = {
-  red: {
-    id: 'red',
-    label: 'Ruby',
-    hex: '#E61C4E',
-    glow: 'rgba(230, 28, 78, 0.55)',
-    particleColors: ['#FF5680', '#E61C4E', '#FFD1DC'],
-    sprite: '/assets/block_red.webp',
-  },
-  blue: {
-    id: 'blue',
-    label: 'Sky Cyan',
-    hex: '#14B2FC',
-    glow: 'rgba(128, 242, 252, 0.55)',
-    particleColors: ['#80F2FC', '#14B2FC', '#E0FCFF'],
-    sprite: '/assets/block_blue.webp',
+  yellow: {
+    id: 'yellow',
+    label: 'Sun Gold',
+    hex: '#F9D43A',
+    bevelTop: '#FFF5A6',
+    bevelSide: '#E5B016',
+    bevelBottom: '#AE7206',
+    glow: 'rgba(249, 212, 58, 0.58)',
+    particleColors: ['#FFF6B0', '#F9D43A', '#F59E0B'],
+    sprite: '/assets/block_yellow.webp',
   },
   green: {
     id: 'green',
     label: 'Emerald',
-    hex: '#20BF49',
-    glow: 'rgba(32, 191, 73, 0.55)',
-    particleColors: ['#84F044', '#20BF49', '#D6FFC4'],
+    hex: '#2AC948',
+    bevelTop: '#8CF49B',
+    bevelSide: '#1FA538',
+    bevelBottom: '#0E6B20',
+    glow: 'rgba(42, 201, 72, 0.55)',
+    particleColors: ['#8CF49B', '#2AC948', '#D6FFC4'],
     sprite: '/assets/block_green.webp',
   },
-  yellow: {
-    id: 'yellow',
-    label: 'Sun Gold',
-    hex: '#FBCF38',
-    glow: 'rgba(251, 207, 56, 0.58)',
-    particleColors: ['#FFF29C', '#FBCF38', '#F2AF13'],
-    sprite: '/assets/block_yellow.webp',
+  red: {
+    id: 'red',
+    label: 'Ruby',
+    hex: '#E8433E',
+    bevelTop: '#FF908D',
+    bevelSide: '#C92C27',
+    bevelBottom: '#8A1714',
+    glow: 'rgba(232, 67, 62, 0.55)',
+    particleColors: ['#FF908D', '#E8433E', '#FFD4D2'],
+    sprite: '/assets/block_red.webp',
   },
-  orange: {
-    id: 'orange',
-    label: 'Tangerine',
-    hex: '#FA8A2A',
-    glow: 'rgba(250, 171, 102, 0.55)',
-    particleColors: ['#FAAB66', '#FA8A2A', '#FFE3C2'],
-    sprite: '/assets/block_orange.webp',
+  blue: {
+    id: 'blue',
+    label: 'Azure',
+    hex: '#2E9BF5',
+    bevelTop: '#8CD4FF',
+    bevelSide: '#1E78CC',
+    bevelBottom: '#104A8A',
+    glow: 'rgba(46, 155, 245, 0.56)',
+    particleColors: ['#8CD4FF', '#2E9BF5', '#DFF3FF'],
+    sprite: '/assets/block_blue.webp',
+  },
+  cyan: {
+    id: 'cyan',
+    label: 'Prism Cyan',
+    hex: '#22D3EE',
+    bevelTop: '#A4FCFF',
+    bevelSide: '#14A9C2',
+    bevelBottom: '#0A677A',
+    glow: 'rgba(34, 211, 238, 0.55)',
+    particleColors: ['#A4FCFF', '#22D3EE', '#E0FEFF'],
+    sprite: '/assets/block_cyan.webp',
   },
   purple: {
     id: 'purple',
     label: 'Amethyst',
-    hex: '#B054F5',
-    glow: 'rgba(216, 150, 248, 0.55)',
-    particleColors: ['#D896F8', '#B054F5', '#F3DBFF'],
+    hex: '#A855F7',
+    bevelTop: '#DFB6FF',
+    bevelSide: '#8333D4',
+    bevelBottom: '#4E198A',
+    glow: 'rgba(168, 85, 247, 0.55)',
+    particleColors: ['#DFB6FF', '#A855F7', '#F4E5FF'],
     sprite: '/assets/block_purple.webp',
+  },
+  orange: {
+    id: 'orange',
+    label: 'Tangerine',
+    hex: '#F58B2A',
+    bevelTop: '#FFC68B',
+    bevelSide: '#D46B14',
+    bevelBottom: '#8C3E05',
+    glow: 'rgba(245, 139, 42, 0.55)',
+    particleColors: ['#FFC68B', '#F58B2A', '#FFE8D1'],
+    sprite: '/assets/block_orange.webp',
   },
 };
 
-export const BLOCK_COLORS: BlockColor[] = ['red', 'blue', 'green', 'yellow', 'orange', 'purple'];
+export const BLOCK_COLORS: BlockColor[] = [
+  'yellow',
+  'green',
+  'red',
+  'blue',
+  'cyan',
+  'purple',
+  'orange',
+];
 
 export const ASSETS = {
   bgFrontpage: '/assets/bg_frontpage.webp',
-  bgGameplay: '/assets/bg_gameplay.webp',
+  bgGameplay: '/assets/bg_frontpage.webp',
   btnPlay: '/assets/btn_play.webp',
   iconCrown: '/assets/icon_crown.webp',
   iconStar: '/assets/icon_star.webp',
   iconSparkle: '/assets/icon_sparkle.webp',
 } as const;
-

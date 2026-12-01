@@ -1,163 +1,101 @@
 import assert from 'node:assert/strict';
 import {
-  applyGravityCascade,
-  applyHammerSmash,
-  BOARD_SIZE,
+  applyBlastHammer,
+  BOARD_COLS,
+  BOARD_ROWS,
   canPlacePiece,
-  clearCompletedLinesAndCascade,
-  computeGravityDropRow,
-  computeLandingRowFrom,
+  clearFullRowsAndCollapse,
+  computeLandingRow,
   createEmptyBoard,
-  findCompletedLines,
+  createPiece,
+  createShuffledBag,
+  drawNextFromBag,
+  findFullRows,
   findSpawnCol,
-  generateTray,
   getFallSpeedForLevel,
-  hasAnyValidMove,
   hasStackReachedTop,
-  landPieceAtDropRow,
-  previewGravityPlacement,
-  rotatePieceCW,
-  tryRotateFallingPiece,
+  lockPieceOntoBoard,
+  previewGhostAndClear,
+  rotatePieceMatrix,
+  tryRotateWithKicks,
 } from '../src/game/engine';
-import type { PieceShape } from '../src/game/types';
 
-const singleDot: PieceShape = {
-  uid: 'test_dot',
-  templateId: 'dot1',
-  name: 'Single',
-  cells: [[0, 0]],
-  color: 'blue',
-  rows: 1,
-  cols: 1,
-};
+// 1. 7-bag fair randomizer yields all 7 classic Tetromino kinds without repeats inside one bag
+const bag = createShuffledBag();
+assert.equal(bag.length, 7);
+assert.equal(new Set(bag.map((p) => p.kind)).size, 7);
 
-const dominoV: PieceShape = {
-  uid: 'test_domino_v',
-  templateId: 'domino_v',
-  name: 'Domino V',
-  cells: [[0, 0], [1, 0]],
-  color: 'yellow',
-  rows: 2,
-  cols: 1,
-};
+const drawn = drawNextFromBag(bag);
+assert.ok(drawn.piece);
+assert.ok(drawn.nextBag.length >= 6);
 
-const bar3H: PieceShape = {
-  uid: 'test_bar3',
-  templateId: 'bar3_h',
-  name: 'Bar 3H',
-  cells: [[0, 0], [0, 1], [0, 2]],
-  color: 'green',
-  rows: 1,
-  cols: 3,
-};
-
-// 1. Empty board: pieces fall all the way to the bottom row (row 7)
+// 2. Empty 8x12 board gravity lands at bottom rows cleanly
 const empty = createEmptyBoard();
-assert.equal(computeGravityDropRow(empty, singleDot, 3), 7);
-assert.equal(computeGravityDropRow(empty, dominoV, 3), 6);
-assert.equal(computeLandingRowFrom(empty, dominoV, 3, 2), 6);
+assert.equal(empty.length, BOARD_ROWS);
+assert.equal(empty[0].length, BOARD_COLS);
 
-// 2. Horizontal movement & stacking without overlapping or passing through existing blocks
-const board = createEmptyBoard();
-board[7][3] = 'red';
-assert.equal(computeGravityDropRow(board, singleDot, 3), 6);
-assert.equal(canPlacePiece(board, singleDot, 7, 3), false);
-assert.equal(canPlacePiece(board, singleDot, 7, 2), true); // move left into open col 2
+const goldT = createPiece('T');
+assert.equal(goldT.color, 'yellow');
+assert.equal(computeLandingRow(empty, goldT, 0, 2), BOARD_ROWS - 2);
 
-board[2][1] = 'purple';
-assert.equal(computeGravityDropRow(board, singleDot, 1), 1);
-
-board[0][1] = 'orange';
-assert.equal(computeGravityDropRow(board, singleDot, 1), -1);
-
-// 3. Rotation and wall-kick near right border
-const rotated = rotatePieceCW(bar3H);
-assert.equal(rotated.rows, 3);
-assert.equal(rotated.cols, 1);
-
-const kickTest = tryRotateFallingPiece(empty, rotated, 2, 7); // 3x1 vertical -> 1x3 horizontal kicked left from col 7 to 5
-assert.ok(kickTest !== null);
-assert.equal(kickTest.col, 5);
-assert.equal(kickTest.piece.cols, 3);
-
-// 4. Spawn column search
-assert.equal(findSpawnCol(empty, bar3H), 2);
-
-// 5. Progressive fall speed scaling across levels
-assert.ok(getFallSpeedForLevel(3) > getFallSpeedForLevel(1));
-
-// 6. Tray generation guarantees playable first piece
-const tray = generateTray(empty, 1);
-assert.equal(tray.length, 3);
-assert.equal(hasAnyValidMove(empty, tray), true);
-
-// 7. Bottom-row completion + lock/clear + gravity cascade
-const bottomTest = createEmptyBoard();
-for (let c = 0; c < BOARD_SIZE - 1; c++) {
-  bottomTest[7][c] = 'red';
+// 3. Reference image T-cavity scenario: double line clear!
+const cavityBoard = createEmptyBoard();
+// Bottom row 11: [green, red, red, red, blue, green, blue, blue] -> already full example, fill row 10 & 9 leaving exact T cavity at cols 2..4!
+for (let c = 0; c < BOARD_COLS; c++) {
+  if (c !== 3) cavityBoard[11][c] = 'red';
+  if (c < 2 || c > 4) cavityBoard[10][c] = 'green';
 }
-bottomTest[6][2] = 'purple';
+cavityBoard[11][3] = null; // T tip hole at (11, 3), T bar holes at (10, 2..4)
 
-const preview = previewGravityPlacement(bottomTest, singleDot, 7);
+const landingRow = computeLandingRow(cavityBoard, goldT, 0, 2);
+assert.equal(landingRow, 10);
+const preview = previewGhostAndClear(cavityBoard, goldT, 0, 2);
 assert.equal(preview.valid, true);
-assert.equal(preview.dropRow, 7);
-assert.equal(preview.bottomCompleted, true);
-assert.deepEqual(preview.clearedRows, [7]);
+assert.deepEqual(preview.willClearRows, [10, 11]);
 
-const landed = landPieceAtDropRow(bottomTest, singleDot, preview.dropRow, 7);
-assert.equal(landed.bottomCompleted, true);
-assert.deepEqual(landed.fullRows, [7]);
+const locked = lockPieceOntoBoard(cavityBoard, goldT, landingRow, 2);
+assert.deepEqual(locked.fullRows, [10, 11]);
 
-const cleared = clearCompletedLinesAndCascade(
-  landed.landedBoard,
-  landed.fullRows,
-  landed.fullCols,
-  0,
-);
-assert.equal(cleared.clearedCells.length, 8);
-assert.equal(cleared.linePoints, 100);
+// Place an overhang marker in row 8 so we verify classic rigid row-collapse (row 8 shifts down by 2 to row 10)
+locked.nextBoard[8][0] = 'blue';
+const cleared = clearFullRowsAndCollapse(locked.nextBoard, locked.fullRows, 1, 0);
+assert.equal(cleared.clearedRowCount, 2);
 assert.equal(cleared.nextCombo, 1);
-assert.equal(cleared.cascadedBoard[7][2], 'purple');
-assert.equal(cleared.cascadedBoard[6][2], null);
+assert.ok(cleared.pointsEarned >= 300);
+assert.ok(cleared.coinsEarned > 0);
+assert.equal(cleared.nextBoard[10][0], 'blue');
+assert.equal(cleared.nextBoard[8][0], null);
+assert.equal(cleared.rowDropOffsets[10], 2);
 
-// 8. Hammer smash cascades upper blocks downward
-const hammerBoard = createEmptyBoard();
-hammerBoard[7][4] = 'yellow';
-hammerBoard[6][4] = 'blue';
-hammerBoard[5][4] = 'red';
-const smash = applyHammerSmash(hammerBoard, 7, 4);
-assert.equal(smash.smashedCells.length, 2);
-assert.equal(smash.nextBoard[7][4], 'red');
-assert.equal(findCompletedLines(smash.nextBoard).fullRows.length, 0);
+// 4. Rotation & horizontal wall kick near right border
+const blueI = createPiece('I'); // 1x4 horizontal
+assert.equal(blueI.color, 'blue');
+const vertI = rotatePieceMatrix(blueI, 1);
+assert.equal(vertI.rows, 4);
+assert.equal(vertI.cols, 1);
 
-// 9. Gravity cascade settles floating blocks
-const cascadeBoard = createEmptyBoard();
-cascadeBoard[5][0] = 'green';
-const cascadeRes = applyGravityCascade(cascadeBoard);
-assert.equal(cascadeRes.nextBoard[7][0], 'green');
+const kickRes = tryRotateWithKicks(empty, vertI, 3, BOARD_COLS - 1, 1);
+assert.ok(kickRes !== null);
+assert.equal(kickRes.piece.cols, 4);
+assert.equal(canPlacePiece(empty, kickRes.piece, kickRes.row, kickRes.col), true);
 
-// 10. Top-limit Game Over detection (row 0 touched) vs cleared column (not premature)
-const safeBoard = createEmptyBoard();
-safeBoard[1][2] = 'red';
-assert.equal(hasStackReachedTop(safeBoard), false);
+// 5. Spawn col & top limit Game Over detection
+assert.equal(findSpawnCol(empty, goldT) >= 0, true);
+const topBlocked = createEmptyBoard();
+for (let c = 0; c < BOARD_COLS; c++) topBlocked[0][c] = 'red';
+assert.equal(hasStackReachedTop(topBlocked), true);
+assert.equal(findSpawnCol(topBlocked, goldT), -1);
 
-const topHitBoard = createEmptyBoard();
-topHitBoard[0][2] = 'green';
-assert.equal(hasStackReachedTop(topHitBoard), true);
+// 6. Progressive level speed scaling
+assert.ok(getFallSpeedForLevel(4) > getFallSpeedForLevel(1));
 
-// Completing vertical column 2 clears row 0 so Game Over does NOT trigger prematurely
-const colClearBoard = createEmptyBoard();
-for (let r = 1; r < BOARD_SIZE; r++) {
-  colClearBoard[r][2] = 'blue';
-}
-const topLanded = landPieceAtDropRow(colClearBoard, singleDot, 0, 2);
-assert.deepEqual(topLanded.fullCols, [2]);
-const topCleared = clearCompletedLinesAndCascade(
-  topLanded.landedBoard,
-  topLanded.fullRows,
-  topLanded.fullCols,
-  0,
-);
-assert.equal(hasStackReachedTop(topCleared.cascadedBoard), false);
+// 7. Blast Hammer clears 3x3 zone cleanly
+const blastBoard = createEmptyBoard();
+blastBoard[10][3] = 'red';
+blastBoard[11][3] = 'green';
+blastBoard[11][4] = 'blue';
+const blast = applyBlastHammer(blastBoard, 11, 3);
+assert.equal(blast.smashedCells.length, 3);
+assert.equal(findFullRows(blast.nextBoard).length, 0);
 
-console.log('ALL_REACT_ENGINE_TESTS_PASSED');
+console.log('ALL_NEW_BEVEL_TETROMINO_ENGINE_TESTS_PASSED');
