@@ -1,3 +1,5 @@
+import type { BoltId, NutId } from '../game/types';
+
 export type BlockColor =
   | 'yellow'
   | 'green'
@@ -112,8 +114,23 @@ export const BLOCK_COLORS: BlockColor[] = [
 export const ASSETS = {
   bgFrontpage: '/assets/bg_frontpage.webp',
   bgGameplay: '/assets/bg_arena.webp',
+  blockBlue: '/assets/block_blue.webp',
   btnPlay: '/assets/btn_play.webp',
   iconCrown: '/assets/icon_crown.webp',
   iconStar: '/assets/icon_star.webp',
   iconSparkle: '/assets/icon_sparkle.webp',
 } as const;
+
+export const NUT_COLORS: Record<NutId, string> = {
+  steel_hex: '#9EB6DB',
+  gold_hex: '#FBCF38',
+  titanium: '#80F2FC',
+  plasma_nut: '#D896F8',
+};
+
+export const BOLT_COLORS: Record<BoltId, string> = {
+  chrome_bolt: '#C6D9F5',
+  brass_bolt: '#F59E0B',
+  cyber_bolt: '#26C6FF',
+  ruby_bolt: '#E61C4E',
+};

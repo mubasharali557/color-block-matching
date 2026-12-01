@@ -1,7 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { apiClient, type AuthSessionResponse } from './api/client';
 import { soundEngine } from './audio/soundEngine';
-import { AuthScreen } from './components/AuthScreen';
 import type { ActiveModal } from './components/FrontPage';
 import { xpRequiredForLevel } from './game/engine';
 import {
@@ -14,6 +13,10 @@ import {
   type WalletTransaction,
 } from './game/types';
 import { ASSETS } from './theme/palette';
+
+const AuthScreen = lazy(() =>
+  import('./components/AuthScreen').then((m) => ({ default: m.AuthScreen })),
+);
 
 const FrontPage = lazy(() =>
   import('./components/FrontPage').then((m) => ({ default: m.FrontPage })),
@@ -103,7 +106,7 @@ function ScreenFallback() {
   return (
     <div className="w-full h-full bg-[#070B1E] flex flex-col items-center justify-center gap-3">
       <img
-        src="/assets/block_blue.webp"
+        src={ASSETS.blockBlue}
         alt=""
         decoding="async"
         className="w-12 h-12 animate-bounce"
@@ -455,7 +458,7 @@ export function App() {
           className="absolute inset-0 w-full h-full object-cover opacity-50 pointer-events-none"
         />
         <img
-          src="/assets/block_blue.webp"
+          src={ASSETS.blockBlue}
           alt=""
           decoding="async"
           className="relative z-10 w-14 h-14 animate-bounce"
@@ -470,7 +473,9 @@ export function App() {
   if (!user || !progress) {
     return (
       <main className="relative w-full h-[100dvh] bg-[#070B1E] overflow-hidden">
-        <AuthScreen onAuthenticated={handleAuthenticated} />
+        <Suspense fallback={<ScreenFallback />}>
+          <AuthScreen onAuthenticated={handleAuthenticated} />
+        </Suspense>
       </main>
     );
   }

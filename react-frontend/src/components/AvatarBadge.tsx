@@ -1,14 +1,6 @@
+import { getAvatarMeta } from '../game/avatars';
 import type { AvatarId } from '../game/types';
-import { BLOCK_META, type BlockColor } from '../theme/palette';
-
-const AVATAR_TO_COLOR: Record<AvatarId, BlockColor> = {
-  ruby: 'red',
-  cyan: 'blue',
-  emerald: 'green',
-  gold: 'yellow',
-  orange: 'orange',
-  amethyst: 'purple',
-};
+import { BLOCK_META } from '../theme/palette';
 
 interface AvatarBadgeProps {
   avatarId: AvatarId;
@@ -16,8 +8,8 @@ interface AvatarBadgeProps {
 }
 
 export function AvatarBadge({ avatarId, sizeClass = 'w-9 h-9' }: AvatarBadgeProps) {
-  const color = AVATAR_TO_COLOR[avatarId] ?? 'blue';
-  const meta = BLOCK_META[color];
+  const avatar = getAvatarMeta(avatarId);
+  const meta = BLOCK_META[avatar.color];
 
   return (
     <div
@@ -25,9 +17,10 @@ export function AvatarBadge({ avatarId, sizeClass = 'w-9 h-9' }: AvatarBadgeProp
       style={{ boxShadow: `0 0 12px ${meta.glow}` }}
     >
       <img
-        src={meta.sprite}
+        src={avatar.sprite}
         alt=""
         draggable={false}
+        decoding="async"
         className="w-full h-full object-contain pointer-events-none"
       />
     </div>

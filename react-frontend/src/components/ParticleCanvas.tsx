@@ -24,6 +24,7 @@ const MAX_ACTIVE_PARTICLES = 140;
 
 export function ParticleCanvas({ burst }: ParticleCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const ctxRef = useRef<CanvasRenderingContext2D | null>(null);
   const particlesRef = useRef<Particle[]>([]);
   const rafRef = useRef<number | null>(null);
   const sizeRef = useRef<{ width: number; height: number }>({ width: 0, height: 0 });
@@ -31,13 +32,14 @@ export function ParticleCanvas({ burst }: ParticleCanvasProps) {
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    ctxRef.current = ctx;
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
       const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
       sizeRef.current = { width: rect.width, height: rect.height };
       canvas.width = Math.max(1, Math.floor(rect.width * dpr));
       canvas.height = Math.max(1, Math.floor(rect.height * dpr));
-      const ctx = canvas.getContext('2d');
       if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
     resize();
@@ -83,10 +85,11 @@ export function ParticleCanvas({ burst }: ParticleCanvasProps) {
     if (rafRef.current !== null) return;
 
     const tick = () => {
-      const c = canvasRef.current;
-      if (!c) return;
-      const ctx = c.getContext('2d');
-      if (!ctx) return;
+      const ctx = ctxRef.current;
+      if (!ctx) {
+        rafRef.current = null;
+        return;
+      }
       const { width, height } = sizeRef.current;
       ctx.clearRect(0, 0, width, height);
 

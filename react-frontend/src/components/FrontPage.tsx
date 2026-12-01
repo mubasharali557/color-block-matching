@@ -50,7 +50,7 @@ export function FrontPage({
 
       {/* Royal Sapphire & Gold Ambient Spotlight */}
       <div
-        className="absolute inset-0 pointer-events-none"
+        className="absolute inset-0 pointer-events-none animate-pulse-aura"
         style={{
           background:
             'radial-gradient(circle at 50% 42%, rgba(56, 128, 255, 0.16) 0%, rgba(12, 22, 62, 0.25) 42%, rgba(5, 8, 22, 0.68) 100%)',
@@ -120,6 +120,7 @@ export function FrontPage({
         {/* Lobby Glass Showcase Card: Stage Selector (Left/Top) + Play Button (Right/Bottom) */}
         <section
           aria-label="Stage Campaign Lobby"
+          style={{ animationDelay: '70ms' }}
           className="w-full max-w-[344px] sm:max-w-[560px] rounded-[24px] sm:rounded-[30px] border border-[#7DA8FF]/40 ring-1 ring-inset ring-white/15 bg-gradient-to-b from-[#17255D]/88 to-[#0B1235]/94 sm:backdrop-blur-xl px-4 py-3.5 sm:px-6 sm:py-5 shadow-[0_24px_60px_rgba(3,6,24,0.78)] animate-card-enter flex flex-col sm:flex-row items-center justify-between gap-3.5 sm:gap-6"
         >
           {/* Left Side: Level Progress & Stage Selector (zero scoring numbers on Front Page) */}
@@ -229,7 +230,8 @@ export function FrontPage({
       {/* Bottom Floating Lobby Action Dock: Settings | Daily | Shop */}
       <nav
         aria-label="Game Menu"
-        className="relative z-30 w-full max-w-[440px] sm:mb-4 rounded-t-[24px] sm:rounded-[28px] px-4 sm:px-7 pt-3 sm:py-3.5 pb-[max(12px,env(safe-area-inset-bottom))] sm:backdrop-blur-xl border-t border-x sm:border border-[#9CC0FF]/40 dock-glass-surface"
+        style={{ animationDelay: '130ms' }}
+        className="relative z-30 w-full max-w-[440px] sm:mb-4 rounded-t-[24px] sm:rounded-[28px] px-4 sm:px-7 pt-3 sm:py-3.5 pb-[max(12px,env(safe-area-inset-bottom))] sm:backdrop-blur-xl border-t border-x sm:border border-[#9CC0FF]/40 dock-glass-surface animate-card-enter"
       >
         <div className="grid grid-cols-3 gap-2.5 sm:gap-5 items-center justify-items-center">
           <button

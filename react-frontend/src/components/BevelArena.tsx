@@ -44,34 +44,18 @@ import {
 import {
   SPEED_OPTIONS,
   type BoardGrid,
-  type BoltId,
   type FloatingCallout,
   type GameSettings,
-  type NutId,
   type ParticleBurstRequest,
   type PlayerProgress,
   type SpeedMultiplier,
   type TetrominoPiece,
   type UserAccount,
 } from '../game/types';
-import { ASSETS, BLOCK_META, type BlockColor } from '../theme/palette';
+import { ASSETS, BLOCK_META, BOLT_COLORS, NUT_COLORS, type BlockColor } from '../theme/palette';
 import { AvatarBadge } from './AvatarBadge';
 import { HammerIcon } from './NavIcons';
 import { ParticleCanvas } from './ParticleCanvas';
-
-const NUT_COLORS: Record<NutId, string> = {
-  steel_hex: '#9EB6DB',
-  gold_hex: '#FBCF38',
-  titanium: '#80F2FC',
-  plasma_nut: '#D896F8',
-};
-
-const BOLT_COLORS: Record<BoltId, string> = {
-  chrome_bolt: '#C6D9F5',
-  brass_bolt: '#F59E0B',
-  cyber_bolt: '#26C6FF',
-  ruby_bolt: '#E61C4E',
-};
 
 const SPEED_DESCRIPTIONS: Record<SpeedMultiplier, string> = {
   1: 'Relaxed',
@@ -81,7 +65,7 @@ const SPEED_DESCRIPTIONS: Record<SpeedMultiplier, string> = {
   3: 'Hyper',
 };
 
-function CornerBracket({
+const CornerBracket = memo(function CornerBracket({
   positionClass,
   nutColor,
   boltColor,
@@ -108,7 +92,7 @@ function CornerBracket({
       <path d="M11.6 14h4.8M14 11.6v4.8" stroke="#0B112B" strokeOpacity="0.7" strokeWidth="1.3" strokeLinecap="round" />
     </svg>
   );
-}
+});
 
 function SpeedMenuPopover({
   selectedSpeed,
@@ -162,7 +146,13 @@ function getPieceTransform(col: number, cols: number, rowPos: number, rows: numb
   return `translate3d(${(col / cols) * 100}%, ${(rowPos / rows) * 100}%, 0)`;
 }
 
-function MiniPiecePreview({ piece, maxCellPx = 11 }: { piece: TetrominoPiece | null; maxCellPx?: number }) {
+const MiniPiecePreview = memo(function MiniPiecePreview({
+  piece,
+  maxCellPx = 11,
+}: {
+  piece: TetrominoPiece | null;
+  maxCellPx?: number;
+}) {
   if (!piece) {
     return <span className="text-[10px] font-bold text-white/30">—</span>;
   }
@@ -188,7 +178,7 @@ function MiniPiecePreview({ piece, maxCellPx = 11 }: { piece: TetrominoPiece | n
       ))}
     </div>
   );
-}
+});
 
 interface BevelBoardGridProps {
   board: BoardGrid;

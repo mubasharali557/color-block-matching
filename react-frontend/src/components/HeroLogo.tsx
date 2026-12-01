@@ -49,7 +49,7 @@ export function HeroLogo() {
 
       <svg
         viewBox="0 0 440 194"
-        className="relative z-10 w-full h-auto drop-shadow-[0_10px_20px_rgba(14,76,168,0.45)]"
+        className="relative z-10 w-full h-auto animate-logo-float drop-shadow-[0_10px_20px_rgba(14,76,168,0.45)]"
         role="img"
         aria-label="COLOR BLOCK"
       >
